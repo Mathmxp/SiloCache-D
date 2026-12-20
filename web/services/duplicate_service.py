@@ -228,8 +228,8 @@ class DuplicateService:
             with open(SETTINGS_FILE, 'r', encoding='utf-8') as f:
                 settings = json.load(f)
 
-            plex_url = settings.get("PLEX_URL", "").strip()
-            plex_token = settings.get("PLEX_TOKEN", "").strip()
+            plex_url = (os.getenv("SILO_URL") or settings.get("SILO_URL", "")).strip()
+            plex_token = (os.getenv("SILO_API_KEY") or settings.get("SILO_API_KEY", "")).strip()
             if not plex_url or not plex_token:
                 return ActionResult(success=False, message="Plex URL or token not configured")
 
@@ -239,12 +239,13 @@ class DuplicateService:
             if progress_callback:
                 progress_callback(0, 0, "Connecting to Plex...")
 
-            from plexapi.server import PlexServer
-            plex = PlexServer(plex_url, plex_token, timeout=30)
-            logger.info(f"Connected to Plex: {plex.friendlyName}")
+            from core.silo_api import SiloManager
+            plex = SiloManager(plex_url, plex_token, settings.get("valid_sections", []), timeout=30)
+            plex.connect()
+            logger.info("Connected to Silo")
 
             # Get library sections
-            sections = [s for s in plex.library.sections() if s.type in ('movie', 'show')]
+            sections = plex.duplicate_sections()
             if not sections:
                 return ActionResult(success=False, message="No movie or TV show libraries found")
 

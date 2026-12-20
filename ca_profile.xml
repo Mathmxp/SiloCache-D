@@ -1,12 +1,12 @@
 <CommunityApplications>
   <!-- Required profile -->
   <Profile>
-    Repo for the Plexcache-D app. See the issues page to get help with this app.
+    Repo for the SiloCache-D app. See the issues page to get help with this app.
   </Profile>
   <!-- Optional icon -->
-  <Icon>https://raw.githubusercontent.com/StudioNirin/PlexCache-D/main/docker/icon.png</Icon>
+  <Icon>https://raw.githubusercontent.com/Mathmxp/SiloCache-D/main/docker/icon.png</Icon>
   <!-- Optional web page -->
-  <WebPage>https://github.com/StudioNirin/PlexCache-D</WebPage>
+  <WebPage>https://github.com/Mathmxp/SiloCache-D</WebPage>
   <!-- Optional support links (uncomment and fill in to enable) -->
   <!-- <Forum>https://forums.unraid.net/topic/YOUR_SUPPORT_TOPIC</Forum> -->
   <!-- <Discord>https://discord.gg/YOUR_INVITE_CODE</Discord> -->

@@ -86,7 +86,7 @@
                     <div class="security-toggle-row">
                         <div>
                             <label for="auth_enabled" style="margin-bottom: 0;">Require Login</label>
-                            <div class="form-hint">Only the Plex server owner can sign in to access the Web UI</div>
+                            <div class="form-hint">Require the dashboard username and password</div>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="auth_enabled" name="auth_enabled" value="true"
@@ -96,14 +96,6 @@
                         </label>
                     </div>
                 </div>
-
-                {% if settings.auth_admin_username %}
-                <div class="security-info-box" style="margin-top: 0.75rem;">
-                    <i data-lucide="user-check" style="width: 16px; height: 16px; vertical-align: middle; color: var(--plex-success);"></i>
-                    Admin: <strong>{{ settings.auth_admin_username }}</strong>
-                    <span style="color: var(--plex-text-muted); font-size: 0.8rem;">(Plex ID: {{ settings.auth_admin_plex_id }})</span>
-                </div>
-                {% endif %}
 
                 <div id="auth-details" style="{% if not settings.auth_enabled %}display: none;{% endif %}">
                     <div class="form-group" data-setting-id="auth_session_hours" style="margin-top: 1.25rem; margin-bottom: 0;">
@@ -121,15 +113,15 @@
                 </div>
             </div>
 
-            <!-- Password Fallback -->
+            <!-- Password Login -->
             <div id="password-fallback-section" class="security-section" style="{% if not settings.auth_enabled %}display: none;{% endif %}">
                 <div class="security-section-header">
                     <i data-lucide="key"></i>
-                    Password Fallback
+                    Password Login
                 </div>
 
                 <div class="form-hint" style="margin-bottom: 1rem;">
-                    Optional password login as fallback when Plex OAuth is unavailable.
+                    Set the local dashboard credentials.
                 </div>
 
                 <div class="form-group" data-setting-id="auth_password_enabled" style="margin-bottom: 0.75rem;">

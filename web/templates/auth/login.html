@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sign In - PlexCache-D</title>
+    <title>Sign In - SiloCache-D</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <script src="{{ static_url('js/vendor/lucide.min.js') }}"></script>
     <link rel="stylesheet" href="{{ static_url('css/plex-theme.css') }}">
@@ -243,7 +243,7 @@
             <div class="login-brand-icon">
                 <i data-lucide="hard-drive"></i>
             </div>
-            <h1>PlexCache-D</h1>
+            <h1>SiloCache-D</h1>
         </div>
 
         <div class="login-body">
@@ -272,162 +272,8 @@
                 </button>
             </form>
 
-            <div class="login-divider">Or sign in with</div>
             {% endif %}
-
-            <!-- Plex OAuth -->
-            <div id="oauth-section">
-                <button type="button" class="btn-plex" id="plex-oauth-btn" onclick="startPlexOAuth()">
-                    {% if not password_enabled %}Login with {% endif %}<img src="/static/img/plex-logo.svg" alt="Plex">
-                </button>
-
-                <div id="oauth-status" style="display: none;">
-                    <div class="oauth-status">
-                        <div class="spinner"></div>
-                        <span class="oauth-status-text" id="oauth-status-text">Waiting for Plex authorization...</span>
-                    </div>
-                </div>
-
-                <div id="oauth-error" style="display: none;" class="login-error">
-                    <i data-lucide="alert-circle"></i>
-                    <span id="oauth-error-text"></span>
-                </div>
-            </div>
         </div>
     </div>
-
-    <script>
-        lucide.createIcons();
-
-        var _oauthPollTimer = null;
-        var _oauthPinId = null;
-        var _oauthClientId = null;
-        var _oauthPopup = null;
-        var _oauthPopupCheckTimer = null;
-        var _plexBtnLabel = {% if password_enabled %}'<img src="/static/img/plex-logo.svg" alt="Plex">'{% else %}'Login with <img src="/static/img/plex-logo.svg" alt="Plex">'{% endif %};
-
-        function startPlexOAuth() {
-            var btn = document.getElementById('plex-oauth-btn');
-            var status = document.getElementById('oauth-status');
-            var errorDiv = document.getElementById('oauth-error');
-
-            // Open popup synchronously on click (before async fetch) to avoid popup blockers
-            var w = 600, h = 700;
-            var left = window.screenX + (window.outerWidth - w) / 2;
-            var top = window.screenY + (window.outerHeight - h) / 2;
-            _oauthPopup = window.open('about:blank', 'PlexOAuth',
-                'width=' + w + ',height=' + h + ',left=' + left + ',top=' + top +
-                ',toolbar=no,menubar=no,scrollbars=yes');
-
-            btn.disabled = true;
-            btn.innerHTML = '<div class="spinner"></div>';
-            status.style.display = 'none';
-            errorDiv.style.display = 'none';
-
-            fetch('/auth/login/oauth/start', { method: 'POST' })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (!data.success) {
-                        if (_oauthPopup) _oauthPopup.close();
-                        showOAuthError(data.error || 'Failed to start OAuth');
-                        resetOAuthBtn();
-                        return;
-                    }
-
-                    _oauthClientId = data.client_id;
-                    _oauthPinId = data.pin_id;
-
-                    // Redirect the already-open popup to the Plex auth URL
-                    if (_oauthPopup && !_oauthPopup.closed) {
-                        _oauthPopup.location = data.auth_url;
-                    } else {
-                        // Popup was blocked or closed, fall back to new tab
-                        window.open(data.auth_url, '_blank');
-                    }
-
-                    btn.style.display = 'none';
-                    status.style.display = 'block';
-
-                    _oauthPollTimer = setInterval(pollOAuth, 1000);
-
-                    // Monitor if user closes the popup
-                    _oauthPopupCheckTimer = setInterval(function() {
-                        if (_oauthPopup && _oauthPopup.closed) {
-                            clearInterval(_oauthPopupCheckTimer);
-                            _oauthPopupCheckTimer = null;
-                            // Only reset if still waiting (not already authenticated)
-                            if (_oauthPollTimer) {
-                                clearInterval(_oauthPollTimer);
-                                _oauthPollTimer = null;
-                                resetOAuthBtn();
-                            }
-                        }
-                    }, 1000);
-
-                    setTimeout(function() {
-                        if (_oauthPollTimer) {
-                            clearInterval(_oauthPollTimer);
-                            _oauthPollTimer = null;
-                            if (_oauthPopup && !_oauthPopup.closed) _oauthPopup.close();
-                            showOAuthError('OAuth session expired. Please try again.');
-                            resetOAuthBtn();
-                        }
-                    }, 600000);
-                })
-                .catch(function(err) {
-                    if (_oauthPopup) _oauthPopup.close();
-                    showOAuthError('Network error: ' + err.message);
-                    resetOAuthBtn();
-                });
-        }
-
-        function pollOAuth() {
-            fetch('/auth/login/oauth/poll?client_id=' + encodeURIComponent(_oauthClientId) + '&pin_id=' + _oauthPinId)
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (!data.success) {
-                        clearInterval(_oauthPollTimer);
-                        _oauthPollTimer = null;
-                        if (_oauthPopupCheckTimer) { clearInterval(_oauthPopupCheckTimer); _oauthPopupCheckTimer = null; }
-                        if (_oauthPopup && !_oauthPopup.closed) _oauthPopup.close();
-                        showOAuthError(data.error || 'OAuth poll failed');
-                        resetOAuthBtn();
-                        return;
-                    }
-
-                    if (!data.complete) return;
-
-                    clearInterval(_oauthPollTimer);
-                    _oauthPollTimer = null;
-                    if (_oauthPopupCheckTimer) { clearInterval(_oauthPopupCheckTimer); _oauthPopupCheckTimer = null; }
-                    if (_oauthPopup && !_oauthPopup.closed) _oauthPopup.close();
-
-                    if (data.authenticated) {
-                        // Cookie is set server-side via Set-Cookie header
-                        var nextUrl = '{{ next_url }}';
-                        window.location.href = nextUrl || '/';
-                    } else {
-                        showOAuthError(data.error || 'Authentication failed');
-                        resetOAuthBtn();
-                    }
-                })
-                .catch(function() {});
-        }
-
-        function showOAuthError(msg) {
-            var errorDiv = document.getElementById('oauth-error');
-            document.getElementById('oauth-error-text').textContent = msg;
-            errorDiv.style.display = 'flex';
-            document.getElementById('oauth-status').style.display = 'none';
-            lucide.createIcons();
-        }
-
-        function resetOAuthBtn() {
-            var btn = document.getElementById('plex-oauth-btn');
-            btn.disabled = false;
-            btn.innerHTML = _plexBtnLabel;
-            btn.style.display = '';
-        }
-    </script>
 </body>
 </html>

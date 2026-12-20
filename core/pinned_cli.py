@@ -83,17 +83,16 @@ def _preflight_budget(
 
 
 def _connect_plex(config_manager: ConfigManager):
-    """Connect to Plex server. Returns PlexServer instance or None."""
-    plex_url = config_manager.plex.plex_url
-    plex_token = config_manager.plex.plex_token
-    if not plex_url or not plex_token:
-        print("Error: Plex URL and token must be configured. Run --setup first.")
-        return None
+    """Connect to Silo using the configured library selections."""
+    from core.silo_api import SiloManager
+
+    config = config_manager.plex
     try:
-        from plexapi.server import PlexServer
-        return PlexServer(plex_url, plex_token, timeout=30)
-    except Exception as e:
-        print(f"Error: Could not connect to Plex server: {e}")
+        silo = SiloManager(config.silo_url, config.silo_api_key, config.valid_sections)
+        silo.connect()
+        return silo
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"Error: Could not connect to Silo: {exc}")
         return None
 
 
@@ -147,7 +146,7 @@ def handle_pin(config_manager: ConfigManager, rating_key: str) -> None:
         return
 
     try:
-        item = plex.fetchItem(int(rating_key))
+        item = plex.fetchItem(int(rating_key) if str(rating_key).isdecimal() else rating_key)
     except Exception as e:
         print(f"Error: Could not fetch item {rating_key} from Plex: {e}")
         return

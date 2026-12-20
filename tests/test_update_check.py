@@ -1,7 +1,7 @@
 """The page footer is gone; the sidebar version links to its release notes and
 says when a newer release is out (web/update_check.py, issue #243).
 
-The footer showed "PlexCache-D Web UI v0.3.0", the web package's internal
+The footer showed "SiloCache-D Web UI v0.3.0", the web package's internal
 version, which never changed and read as a different version from the one in
 the sidebar. GitHub is asked for the latest release by a scheduler job; a page
 only reads the last answer, so a slow GitHub never delays it.
@@ -98,9 +98,9 @@ def test_the_request_carries_nothing_about_the_install(monkeypatch):
 
     monkeypatch.setattr(requests, "get", fake_get)
     update_check.fetch_latest_release()
-    assert seen["url"] == "https://api.github.com/repos/StudioNirin/PlexCache-D/releases/latest"
+    assert seen["url"] == "https://api.github.com/repos/Mathmxp/SiloCache-D/releases/latest"
     assert set(seen["headers"]) == {"Accept", "User-Agent"}
-    assert re.fullmatch(r"PlexCache-D/[\d.]+", seen["headers"]["User-Agent"])
+    assert re.fullmatch(r"SiloCache-D/[\d.]+", seen["headers"]["User-Agent"])
     assert "params" not in seen and seen["timeout"] == update_check.REQUEST_TIMEOUT
 
 
@@ -175,7 +175,7 @@ def test_version_title_says_what_the_link_opens(test_build, commit, title):
 def test_the_footer_shows_the_real_version_and_project_links():
     footer = BASE[BASE.index('<footer class="app-footer">'):BASE.index("</footer>")]
     assert "web_version" not in BASE, "the web package's internal version is back"
-    assert "PlexCache-D v{{ product_version }}" in footer
+    assert "SiloCache-D v{{ product_version }}" in footer
     for link in ("footer_links.repo", "footer_links.release_notes", "footer_links.issues", "footer_links.build_url"):
         assert f'href="{{{{ {link} }}}}" target="_blank" rel="noopener"' in footer, link
     assert 'class="app-footer-update" href="{{ update.url }}"' in footer

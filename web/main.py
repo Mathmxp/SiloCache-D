@@ -1,4 +1,4 @@
-"""PlexCache-D Web UI - FastAPI Application"""
+"""SiloCache-D Web UI - FastAPI Application"""
 
 import logging
 from contextlib import asynccontextmanager
@@ -111,7 +111,7 @@ async def lifespan(app: FastAPI):
     """Application lifespan - startup and shutdown"""
     # Startup
     _suppress_noisy_loggers()
-    print(f"PlexCache-D Web UI starting...")
+    print(f"SiloCache-D Web UI starting...")
     print(f"Project root: {PROJECT_ROOT}")
 
     # Detect ZFS-backed path mappings before any file operations
@@ -124,15 +124,6 @@ async def lifespan(app: FastAPI):
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     (STATIC_DIR / "css").mkdir(exist_ok=True)
     (STATIC_DIR / "js").mkdir(exist_ok=True)
-
-    # Pin a stable Plex device identity before any Plex connection so the server
-    # sees one known "PlexCache-D" device instead of re-flagging it as new on
-    # each run/container recreation (issue #190).
-    try:
-        from core.plex_api import ensure_plex_client_identity
-        ensure_plex_client_identity(str(SETTINGS_FILE))
-    except Exception as e:
-        logging.warning("Could not set stable Plex client identity (non-fatal): %s", e)
 
     # Prefetch Plex data in background (libraries, users)
     # This prevents lag on first Settings page load
@@ -172,7 +163,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
-    print("PlexCache-D Web UI shutting down...")
+    print("SiloCache-D Web UI shutting down...")
     scheduler.stop()
 
     # Stop web cache background refresh
@@ -190,8 +181,8 @@ starlette.requests.Request.form = _form_with_higher_limit
 
 # Create FastAPI app
 app = FastAPI(
-    title="PlexCache-D",
-    description="Web UI for PlexCache-D media cache management",
+    title="SiloCache-D",
+    description="Web UI for SiloCache-D media cache management",
     version=__version__,
     lifespan=lifespan
 )

@@ -1,13 +1,13 @@
-# PlexCache-D Dockerfile
-# Intelligent Plex media caching for Unraid
+# SiloCache-D Dockerfile
+# Silo media caching for Unraid
 FROM python:3.11-slim
 
 # Labels for Unraid/OCI
 LABEL maintainer="Brandon Haney"
-LABEL org.opencontainers.image.title="PlexCache-D"
-LABEL org.opencontainers.image.description="Intelligent Plex media caching for Unraid"
-LABEL org.opencontainers.image.url="https://github.com/StudioNirin/PlexCache-D"
-LABEL org.opencontainers.image.source="https://github.com/StudioNirin/PlexCache-D"
+LABEL org.opencontainers.image.title="SiloCache-D"
+LABEL org.opencontainers.image.description="Silo media caching for Unraid"
+LABEL org.opencontainers.image.url="https://github.com/Mathmxp/SiloCache-D"
+LABEL org.opencontainers.image.source="https://github.com/Mathmxp/SiloCache-D"
 LABEL org.opencontainers.image.vendor="Brandon Haney"
 
 # Build args for version tracking
@@ -45,7 +45,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY core/ ./core/
 COPY web/ ./web/
 COPY tools/ ./tools/
-COPY plexcache.py .
+COPY silocache.py .
 
 # Copy entrypoint script and make executable
 COPY docker/docker-entrypoint.sh /docker-entrypoint.sh

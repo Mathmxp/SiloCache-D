@@ -1046,7 +1046,7 @@ lucide.createIcons(); if (window.BannerLogStream) BannerLogStream.disconnect();
     <div class="di-pill__compact">
         <div class="di-pill__left">
             <i data-lucide="hard-drive" data-di-shared="icon" style="width: 13px; height: 13px; color: var(--plex-orange); opacity: 0.6;"></i>
-            <span data-di-shared="label" data-di-num="last-run" style="font-size: 0.78rem; color:var(--di-t50);">{{ idle_info.compact if idle_info is defined and idle_info else 'PlexCache' }}</span>
+            <span data-di-shared="label" data-di-num="last-run" style="font-size: 0.78rem; color:var(--di-t50);">{{ idle_info.compact if idle_info is defined and idle_info else 'SiloCache' }}</span>
         </div>
         <div class="di-pill__right">
             <button type="button" class="di-btn di-btn--primary di-btn--run" data-di-shared="run" title="Run now" aria-label="Run now"
@@ -1066,7 +1066,7 @@ lucide.createIcons(); if (window.BannerLogStream) BannerLogStream.disconnect();
                     information, more of it. No schedule is set whenever this pill
                     shows, so it also offers to set one. #}
                 <div class="di-idle-text">
-                    <span class="di-label">PlexCache Ready</span>
+                    <span class="di-label">SiloCache Ready</span>
                     <span class="di-idle-detail" data-di-shared="label" data-di-num="last-run-detail">{{ idle_info.detail if idle_info is defined and idle_info else 'Ready to run' }}</span>
                     <span class="di-idle-nudge">No schedule &middot; <a href="/settings/schedule#setting-schedule_enabled" onclick="event.stopPropagation();">Set one &rarr;</a></span>
                 </div>

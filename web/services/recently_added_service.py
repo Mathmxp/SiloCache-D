@@ -146,12 +146,12 @@ class RecentlyAddedService:
             logger.warning(f"RecentlyAddedService: settings not loadable: {e}")
             return self._empty_result("PlexCache is not configured yet.")
 
-        if not config.plex.plex_url or not config.plex.plex_token:
-            return self._empty_result("Plex server is not configured.")
+        if not config.plex.silo_url or not config.plex.silo_api_key:
+            return self._empty_result("Silo server is not configured.")
 
         plex_manager = self._connect_plex(config)
         if plex_manager is None:
-            return self._empty_result("Could not connect to the Plex server.")
+            return self._empty_result("Could not connect to the Silo server.")
 
         valid_sections = config.plex.valid_sections or []
         # Same version preference the pin and caching paths use, so the row
@@ -608,26 +608,14 @@ class RecentlyAddedService:
     def _connect_plex(self, config):
         """Build + connect a PlexManager from loaded config. None on failure."""
         try:
-            from core.plex_api import PlexManager
-            plex_manager = PlexManager(
-                config.plex.plex_url,
-                config.plex.plex_token,
-                plex_db_path=getattr(config.plex, "plex_db_path", "") or "",
-                # plexapi keeps this on the session (PlexServer._timeout ->
-                # query()), so it caps each per-library recentlyAdded() sweep
-                # too, not just the handshake. Deliberately NOT lowered to the
-                # 10s used elsewhere: those sites are connect-and-validate
-                # handshakes, while this one pulls up to `recently_added_max_items`
-                # per library off an array that may be spun down — and
-                # get_recently_added_media() swallows a per-section failure with
-                # `continue`, so a short leash produces a silently short list
-                # rather than a faster error.
-                timeout=30,
+            from core.silo_api import SiloManager
+            plex_manager = SiloManager(
+                config.plex.silo_url, config.plex.silo_api_key, config.plex.valid_sections, timeout=30
             )
             plex_manager.connect()
             return plex_manager
         except Exception as e:
-            logger.warning(f"RecentlyAddedService: Plex connection failed: {e}")
+            logger.warning(f"RecentlyAddedService: Silo connection failed: {e}")
             return None
 
     @staticmethod

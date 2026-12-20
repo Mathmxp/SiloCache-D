@@ -174,7 +174,7 @@ def _resolve_episodes(episodes: List[Any], preference: str) -> List[str]:
     return paths
 
 
-def _resolve_item_to_paths(item: Any, pin_type: str, preference: str) -> List[str]:
+def _resolve_item_to_paths(item: Any, pin_type: str, preference: str, *, strict: bool = False) -> List[str]:
     """Walk a Plex item of the given scope and return all file paths to cache.
 
     Args:
@@ -193,6 +193,8 @@ def _resolve_item_to_paths(item: Any, pin_type: str, preference: str) -> List[st
         try:
             episodes = list(item.episodes())
         except Exception as e:
+            if strict:
+                raise
             logging.warning(
                 f"Failed to enumerate episodes for pinned season "
                 f"'{getattr(item, 'title', '?')}': {e}"
@@ -205,6 +207,8 @@ def _resolve_item_to_paths(item: Any, pin_type: str, preference: str) -> List[st
         try:
             seasons = list(item.seasons())
         except Exception as e:
+            if strict:
+                raise
             logging.warning(
                 f"Failed to enumerate seasons for pinned show "
                 f"'{getattr(item, 'title', '?')}': {e}"
@@ -214,6 +218,8 @@ def _resolve_item_to_paths(item: Any, pin_type: str, preference: str) -> List[st
             try:
                 episodes = list(season.episodes())
             except Exception as e:
+                if strict:
+                    raise
                 logging.warning(
                     f"Failed to enumerate episodes for season "
                     f"'{getattr(season, 'title', '?')}': {e}"
@@ -230,6 +236,7 @@ def resolve_pins_to_paths(
     tracker: "PinnedMediaTracker",
     preference: str = "highest",
     prune: bool = False,
+    strict: bool = False,
 ) -> Tuple[List[Tuple[str, str, str]], List[str]]:
     """Resolve every pin in the tracker to its file paths.
 
@@ -293,7 +300,7 @@ def resolve_pins_to_paths(
         for attempt in range(_PIN_FETCH_MAX_ATTEMPTS):
             try:
                 # plexapi.fetchItem accepts int or str rating_key
-                item = plex_server.fetchItem(int(rk))
+                item = plex_server.fetchItem(int(rk) if rk.isdecimal() else rk)
                 break
             except TransientNetError as e:
                 # Check network errors BEFORE NotFound — some test environments
@@ -325,6 +332,8 @@ def resolve_pins_to_paths(
                 last_transient_err = None
                 break
             except Exception as e:
+                if strict:
+                    raise
                 # Non-retriable error (e.g. malformed response, unexpected exception)
                 logging.error(
                     f"Failed to fetch pinned item '{title}' (rating_key={rk}): "
@@ -335,6 +344,8 @@ def resolve_pins_to_paths(
 
         if item is None:
             if last_transient_err is not None:
+                if strict:
+                    raise last_transient_err
                 # Don't remove the pin — server might be back up next audit cycle.
                 logging.error(
                     f"Failed to fetch pinned item '{title}' (rating_key={rk}) "
@@ -345,8 +356,10 @@ def resolve_pins_to_paths(
             continue
 
         try:
-            paths = _resolve_item_to_paths(item, pin_type, preference)
+            paths = _resolve_item_to_paths(item, pin_type, preference, strict=strict)
         except Exception as e:
+            if strict:
+                raise
             logging.error(
                 f"Failed to resolve pinned {pin_type} '{title}' "
                 f"(rating_key={rk}): {type(e).__name__}: {e}"

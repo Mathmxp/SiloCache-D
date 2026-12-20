@@ -99,7 +99,7 @@ class CachedFile:
 
 
 # Display order for media servers in the source badges
-SOURCE_ORDER = ("plex", "jellyfin")
+SOURCE_ORDER = ("silo", "plex", "jellyfin")
 
 
 def _entry_sources(info: Dict) -> List[str]:
@@ -2047,15 +2047,16 @@ class CacheService:
             return result
 
         # Connect to Plex once for all candidates
-        plex_url = settings.get('plex_url', '') or settings.get('PLEX_URL', '')
-        plex_token = settings.get('plex_token', '') or settings.get('PLEX_TOKEN', '')
+        plex_url = os.getenv('SILO_URL') or settings.get('SILO_URL', '')
+        plex_token = os.getenv('SILO_API_KEY') or settings.get('SILO_API_KEY', '')
         if not plex_url or not plex_token:
             logger.debug("Upgrade check skipped: no Plex credentials configured")
             return result
 
         try:
-            from plexapi.server import PlexServer
-            plex = PlexServer(plex_url, plex_token, timeout=10)
+            from core.silo_api import SiloManager
+            plex = SiloManager(plex_url, plex_token, settings.get("valid_sections", []), timeout=10)
+            plex.connect()
         except Exception as e:
             logger.warning(f"Upgrade check: could not connect to Plex: {e}")
             return result
@@ -2063,7 +2064,7 @@ class CacheService:
         # Check each candidate against Plex
         for cache_path, rating_key, old_real_path in candidates:
             try:
-                item = plex.fetchItem(int(rating_key))
+                item = plex.fetchItem(int(rating_key) if str(rating_key).isdecimal() else rating_key)
             except Exception as e:
                 logger.debug(f"Upgrade check: fetchItem({rating_key}) failed: {e}")
                 continue

@@ -2,10 +2,8 @@
 
 import json
 import logging
-import time
 import uuid
 from html import escape as html_escape
-import threading
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 from urllib.parse import urlparse
@@ -15,7 +13,7 @@ from fastapi import APIRouter, Depends, Request, Form, Query
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from starlette.datastructures import ImmutableMultiDict
 
-from web.config import templates, CONFIG_DIR, PLEXCACHE_PRODUCT_VERSION
+from web.config import templates, CONFIG_DIR
 from web.dependencies import parse_form
 from web.services import get_settings_service, get_scheduler_service
 from core.system_utils import get_disk_usage, detect_zfs, parse_size_bytes, size_setting_error, format_cache_age
@@ -30,14 +28,6 @@ from core.file_operations import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-# OAuth constants
-PLEXCACHE_PRODUCT_NAME = 'PlexCache-D'
-
-# Store OAuth state in memory (with lock for thread safety)
-_oauth_state: Dict[str, Any] = {}
-_oauth_state_lock = threading.Lock()
-
 
 def _validate_outbound_url(url: str) -> tuple:
     """Validate a URL is safe for server-side requests (SSRF prevention).
@@ -85,7 +75,7 @@ def settings_plex(request: Request):
         request,
         "settings/plex.html",
         {
-            "page_title": "Plex Server Settings",
+            "page_title": "Silo Server Settings",
             "active_tab": "plex",
             "settings": settings,
         }
@@ -130,7 +120,7 @@ def get_plex_users(request: Request):
 
 @router.post("/plex/test", response_class=HTMLResponse)
 def test_plex_connection(request: Request):
-    """Test Plex connection and return detailed status"""
+    """Test Silo connection and return detailed status"""
     settings_service = get_settings_service()
     settings = settings_service.get_plex_settings()
 
@@ -141,15 +131,15 @@ def test_plex_connection(request: Request):
         return templates.TemplateResponse(
             request,
             "partials/alert.html",
-            {"type": "error", "message": "Missing Plex URL or token. Save settings first."}
+            {"type": "error", "message": "Missing Silo URL or API key. Save settings first."}
         )
 
     try:
-        from plexapi.server import PlexServer
-        plex = PlexServer(plex_url, plex_token, timeout=10)
-        server_name = plex.friendlyName
-        account = plex.myPlexAccount()
-        username = account.username
+        from core.silo_api import SiloManager
+        silo = SiloManager(plex_url, plex_token, timeout=10)
+        silo.connect()
+        silo.get_active_sessions()
+        username = silo.primary["name"]
 
         # Clear any previous error
         settings_service._last_plex_error = None
@@ -157,22 +147,10 @@ def test_plex_connection(request: Request):
         return templates.TemplateResponse(
             request,
             "partials/alert.html",
-            {"type": "success", "message": f"Connected to '{server_name}' as {username}"}
+            {"type": "success", "message": f"Connected to Silo as {username}"}
         )
     except Exception as e:
-        error_msg = str(e)
-        # Provide helpful error messages
-        if "Connection refused" in error_msg or "Errno 111" in error_msg:
-            hint = "Cannot connect. Is Plex running? Try using your local IP (e.g., http://192.168.x.x:32400)"
-        elif "timed out" in error_msg.lower() or "timeout" in error_msg.lower():
-            hint = f"Connection timed out. The .plex.direct URL may not work from Docker. Try http://YOUR_LOCAL_IP:32400"
-        elif "Name or service not known" in error_msg or "getaddrinfo failed" in error_msg:
-            hint = "Cannot resolve hostname. Try using http://YOUR_LOCAL_IP:32400 instead of .plex.direct"
-        elif "401" in error_msg or "Unauthorized" in error_msg:
-            hint = "Invalid token. Try re-authenticating with Get Token."
-        else:
-            hint = f"Error: {error_msg[:150]}"
-
+        hint = str(e)
         return templates.TemplateResponse(
             request,
             "partials/alert.html",
@@ -186,11 +164,11 @@ def save_plex_settings(request: Request, form_data: ImmutableMultiDict = Depends
     settings_service = get_settings_service()
 
     plex_url = form_data.get("plex_url", "")
-    plex_token = form_data.get("plex_token", "")
+    plex_token = form_data.get("plex_token", "").strip()
 
     success = settings_service.save_plex_settings({
         "plex_url": plex_url,
-        "plex_token": plex_token,
+        **({"plex_token": plex_token} if plex_token else {}),
     })
 
     if success:
@@ -374,10 +352,10 @@ def save_user_settings(request: Request, form_data: ImmutableMultiDict = Depends
 
     # Get toggle settings
     users_toggle = form_data.get("users_toggle") == "on"
-    remote_watchlist_toggle = form_data.get("remote_watchlist_toggle") == "on"
-    remote_watchlist_rss_url = form_data.get("remote_watchlist_rss_url", "")
-    auth_link_enabled = form_data.get("auth_link_enabled") == "on"
-    plex_db_path = form_data.get("plex_db_path", "").strip()
+    remote_watchlist_toggle = False
+    remote_watchlist_rss_url = ""
+    auth_link_enabled = False
+    plex_db_path = ""
 
     success = settings_service.save_user_settings(
         users=users,
@@ -402,38 +380,8 @@ def save_user_settings(request: Request, form_data: ImmutableMultiDict = Depends
         )
 
 
-@router.post("/users/test-token", response_class=HTMLResponse)
-def test_user_token(request: Request, form_data: ImmutableMultiDict = Depends(parse_form)):
-    """Test if a user token can connect to the Plex server"""
-    # The token field name varies (user_token_{title}), so grab whichever key starts with user_token_
-    token = ""
-    for key in form_data:
-        if key.startswith("user_token_"):
-            token = form_data.get(key, "").strip()
-            break
-
-    if not token:
-        return HTMLResponse('<span class="text-muted">No token provided</span>')
-
-    settings_service = get_settings_service()
-    plex_settings = settings_service.get_plex_settings()
-    plex_url = plex_settings.get("plex_url", "")
-
-    if not plex_url:
-        return HTMLResponse('<span class="badge badge-error">No Plex URL configured</span>')
-
-    try:
-        from plexapi.server import PlexServer
-        plex = PlexServer(plex_url, token, timeout=10)
-        friendly = plex.friendlyName
-        return HTMLResponse(f'<span class="badge badge-success">Connected to {friendly}</span>')
-    except Exception as e:
-        error = str(e)[:80]
-        return HTMLResponse(f'<span class="badge badge-error">Failed: {error}</span>')
-
-
 def _custom_mappings(mappings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Mappings not linked to a Plex library, each tagged with its list index."""
+    """Mappings not linked to a Silo library, each tagged with its list index."""
     custom = []
     for i, m in enumerate(mappings):
         if m.get("section_id") is None:
@@ -611,7 +559,7 @@ def _library_cards(settings_service, retry: bool = False) -> Dict[str, Any]:
     May ask Plex (the list is cached for an hour), which is why the tab
     lazy-loads this when the list is not at hand.
     """
-    # One-time migration (links existing path_mappings to Plex libraries)
+    # One-time migration (links existing path_mappings to Silo libraries)
     migrated = settings_service.migrate_link_path_mappings_to_libraries()
 
     status = settings_service.get_plex_libraries_status(retry=retry)
@@ -691,7 +639,7 @@ def settings_library_cards(request: Request, retry: bool = False):
 
 @router.post("/libraries/{section_id}/toggle", response_class=HTMLResponse)
 def toggle_library(request: Request, section_id: int):
-    """Toggle a Plex library on/off"""
+    """Toggle a Silo library on/off"""
     settings_service = get_settings_service()
     raw = settings_service._load_raw()
     mappings = raw.get("path_mappings", [])
@@ -744,7 +692,7 @@ def toggle_library(request: Request, section_id: int):
                         new_mapping = settings_service.auto_fill_mapping(library, loc, raw)
                         mappings.append(new_mapping)
         else:
-            # Auto-create mappings from Plex library
+            # Auto-create mappings from Silo library
             libraries = settings_service.get_plex_libraries()
             library = next((lib for lib in libraries if lib["id"] == section_id), None)
             if library:
@@ -1201,8 +1149,8 @@ def test_webhook(request: Request, webhook_url: str = Form(...)):
     if platform == 'discord':
         payload = {
             "embeds": [{
-                "title": "PlexCache-D Test Notification",
-                "description": "This is a test message from PlexCache-D. Your webhook is configured correctly!",
+                "title": "SiloCache-D Test Notification",
+                "description": "This is a test message from SiloCache-D. Your webhook is configured correctly!",
                 "color": 3066993,  # Green
                 "fields": [
                     {"name": "Status", "value": "Connected", "inline": True},
@@ -1216,11 +1164,11 @@ def test_webhook(request: Request, webhook_url: str = Form(...)):
             "blocks": [
                 {
                     "type": "header",
-                    "text": {"type": "plain_text", "text": "PlexCache-D Test Notification"}
+                    "text": {"type": "plain_text", "text": "SiloCache-D Test Notification"}
                 },
                 {
                     "type": "section",
-                    "text": {"type": "mrkdwn", "text": "This is a test message from PlexCache-D. Your webhook is configured correctly!"}
+                    "text": {"type": "mrkdwn", "text": "This is a test message from SiloCache-D. Your webhook is configured correctly!"}
                 },
                 {
                     "type": "context",
@@ -1230,7 +1178,7 @@ def test_webhook(request: Request, webhook_url: str = Form(...)):
         }
     else:
         payload = {
-            "text": f"PlexCache-D Test Notification\n\nThis is a test message from PlexCache-D. Your webhook is configured correctly!\n\nSent at {timestamp}"
+            "text": f"SiloCache-D Test Notification\n\nThis is a test message from SiloCache-D. Your webhook is configured correctly!\n\nSent at {timestamp}"
         }
 
     # Send the test message
@@ -1423,21 +1371,13 @@ def save_security_settings(
             save_data["auth_password_hash"] = pw_hash
             save_data["auth_password_salt"] = pw_salt
 
-    # Capture admin identity when enabling auth for the first time
-    if now_enabled and not was_enabled:
-        result = auth_service.capture_admin_identity()
-        if result is None:
-            return templates.TemplateResponse(
-                request,
-                "partials/alert.html",
-                {
-                    "type": "error",
-                    "message": "Could not capture admin identity from Plex. "
-                               "Ensure your Plex server is reachable and PLEX_TOKEN is configured."
-                }
-            )
-        save_data["auth_admin_plex_id"] = result["account_id"]
-        save_data["auth_admin_username"] = result["username"]
+    if now_enabled:
+        raw = settings_service.get_all()
+        username = save_data.get("auth_password_username", raw.get("auth_password_username", "")).strip()
+        password_hash = save_data.get("auth_password_hash") or raw.get("auth_password_hash")
+        password_salt = save_data.get("auth_password_salt") or raw.get("auth_password_salt")
+        if not password_enabled or not username or not (password_hash and password_salt):
+            return _page_alert("error", "Enable password login and enter a username and password.")
 
     # When disabling auth, destroy all sessions
     if was_enabled and not now_enabled:
@@ -1853,7 +1793,7 @@ def import_settings_file(request: Request, form_data: ImmutableMultiDict = Depen
             {
                 "type": "success",
                 "message": (f"Settings {mode_text} successfully. "
-                            + ("It was exported without sensitive data, so this installation's Plex connection, "
+                            + ("It was exported without sensitive data, so this installation's Silo connection, "
                                "login, keys and users were kept. " if result.get("redacted") else "")
                             + "Refresh the page to see changes.")
             }
@@ -1889,101 +1829,3 @@ def _get_or_create_client_id() -> str:
     except Exception as e:
         logger.warning(f"Could not load/save client ID: {e}")
         return str(uuid.uuid4())
-
-
-@router.post("/plex/oauth/start")
-def oauth_start():
-    """Start Plex OAuth flow - returns auth URL"""
-    client_id = _get_or_create_client_id()
-
-    headers = {
-        'Accept': 'application/json',
-        'X-Plex-Product': PLEXCACHE_PRODUCT_NAME,
-        'X-Plex-Version': PLEXCACHE_PRODUCT_VERSION,
-        'X-Plex-Client-Identifier': client_id,
-    }
-
-    try:
-        response = requests.post(
-            'https://plex.tv/api/v2/pins',
-            headers=headers,
-            data={'strong': 'true'},
-            timeout=30
-        )
-        response.raise_for_status()
-        pin_data = response.json()
-    except requests.RequestException as e:
-        return JSONResponse({"success": False, "error": str(e)})
-
-    pin_id = pin_data.get('id')
-    pin_code = pin_data.get('code')
-
-    if not pin_id or not pin_code:
-        return JSONResponse({"success": False, "error": "Invalid response from Plex"})
-
-    # Store pin for polling
-    with _oauth_state_lock:
-        _oauth_state[client_id] = {
-            "pin_id": pin_id,
-            "pin_code": pin_code,
-            "created": time.time()
-        }
-
-    auth_url = f"https://app.plex.tv/auth#?clientID={client_id}&code={pin_code}&context%5Bdevice%5D%5Bproduct%5D={PLEXCACHE_PRODUCT_NAME}"
-
-    return JSONResponse({
-        "success": True,
-        "auth_url": auth_url,
-        "client_id": client_id
-    })
-
-
-@router.get("/plex/oauth/poll")
-def oauth_poll(client_id: str = Query(...)):
-    """Poll for OAuth completion"""
-    with _oauth_state_lock:
-        if client_id not in _oauth_state:
-            return JSONResponse({"success": False, "error": "Invalid or expired client ID"})
-
-        state = _oauth_state[client_id]
-        pin_id = state["pin_id"]
-
-        # Check if state is too old (10 minutes)
-        if time.time() - state["created"] > 600:
-            del _oauth_state[client_id]
-            return JSONResponse({"success": False, "error": "OAuth session expired"})
-
-    headers = {
-        'Accept': 'application/json',
-        'X-Plex-Product': PLEXCACHE_PRODUCT_NAME,
-        'X-Plex-Version': PLEXCACHE_PRODUCT_VERSION,
-        'X-Plex-Client-Identifier': client_id,
-    }
-
-    try:
-        response = requests.get(
-            f'https://plex.tv/api/v2/pins/{pin_id}',
-            headers=headers,
-            timeout=30
-        )
-        response.raise_for_status()
-        pin_status = response.json()
-
-        auth_token = pin_status.get('authToken')
-        if auth_token:
-            # Clean up state
-            with _oauth_state_lock:
-                _oauth_state.pop(client_id, None)
-            return JSONResponse({
-                "success": True,
-                "complete": True,
-                "token": auth_token
-            })
-
-        return JSONResponse({
-            "success": True,
-            "complete": False
-        })
-
-    except requests.RequestException as e:
-        return JSONResponse({"success": False, "error": str(e)})

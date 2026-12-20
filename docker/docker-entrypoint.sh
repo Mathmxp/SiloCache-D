@@ -1,11 +1,11 @@
 #!/bin/bash
 set -e
 
-# PlexCache-D Docker Entrypoint
+# SiloCache-D Docker Entrypoint
 # Runs as root to handle files with any ownership
 
 echo "----------------------------------------"
-echo "  PlexCache-D Docker Container"
+echo "  SiloCache-D Docker Container"
 echo "----------------------------------------"
 
 # Ensure config directory structure exists
@@ -76,8 +76,8 @@ else
 fi
 
 echo ""
-echo "Starting PlexCache-D Web UI..."
+echo "Starting SiloCache-D Web UI..."
 echo "----------------------------------------"
 
 # Start the web application
-exec python3 /app/plexcache.py --web --host 0.0.0.0 --port ${WEB_PORT:-5757}
+exec python3 /app/silocache.py --web --host 0.0.0.0 --port ${WEB_PORT:-5757}

@@ -1,4 +1,4 @@
-<!-- Library card partial — one per Plex library section -->
+<!-- Library card partial — one per Silo library section -->
 <div class="library-card {% if card.enabled %}library-card-enabled{% else %}library-card-disabled{% endif %}"
      id="library-card-{{ card.library.id }}">
     <div class="card mb-2">
@@ -35,7 +35,7 @@
                     {% if unrecognized %}
                     <div style="margin-bottom: 0.5rem; padding: 0.35rem 0.5rem; background: rgba(230, 126, 34, 0.1); border-radius: var(--plex-radius-sm); font-size: 0.8rem; color: var(--plex-warning, #e67e22);">
                         <i data-lucide="alert-triangle" style="width: 13px; height: 13px; vertical-align: middle;"></i>
-                        Plex path prefix <code>{{ mapping.plex_path.split('/')[1] }}/</code> is not a recognized Docker mapping &mdash; Real Path and Cache Path likely need manual correction via Edit Paths.
+                        Silo path prefix <code>{{ mapping.plex_path.split('/')[1] }}/</code> is not a recognized Docker mapping &mdash; Real Path and Cache Path likely need manual correction via Edit Paths.
                     </div>
                     {% endif %}
                     {% if share_warn %}
@@ -47,7 +47,7 @@
                                 {% if share_warn.kind == 'share_mismatch' %}
                                 Media lives in <code>{{ share_warn.real_share }}</code> but the cache path points into <code>{{ share_warn.cache_share }}</code>.
                                 Unraid merges a share's pool and array tiers under the same <code>/mnt/user/</code> path, so caching only works when both are the
-                                <em>same</em> share. As configured, cached files land where Plex isn't looking and show as missing.
+                                <em>same</em> share. As configured, cached files land where Silo isn't looking and show as missing.
                                 {% else %}
                                 <code>{{ share_warn.real_share }}</code> is an Unraid share, but the cache path isn't under <code>/mnt/</code>.
                                 It should be the pool tier of that share, for example <code>/mnt/&lt;pool&gt;/{{ share_warn.real_share }}/...</code>.
@@ -61,7 +61,7 @@
                     {% endif %}
                     <div class="grid grid-2" style="margin-bottom: 0.25rem;">
                         <div>
-                            <span class="text-muted">Plex Path:</span><br>
+                            <span class="text-muted">Silo Path:</span><br>
                             <code>{{ mapping.plex_path }}</code>
                         </div>
                         <div>
@@ -120,7 +120,7 @@
                             {% if unrecognized %}
                             <div style="margin-bottom: 0.5rem; padding: 0.35rem 0.5rem; background: rgba(230, 126, 34, 0.1); border-radius: var(--plex-radius-sm); font-size: 0.8rem; color: var(--plex-warning, #e67e22);">
                                 <i data-lucide="alert-triangle" style="width: 13px; height: 13px; vertical-align: middle;"></i>
-                                Plex path <code>{{ mapping.plex_path }}</code> uses an unrecognized prefix &mdash; verify the paths below match your container and host filesystem.
+                                Silo path <code>{{ mapping.plex_path }}</code> uses an unrecognized prefix &mdash; verify the paths below match your container and host filesystem.
                             </div>
                             {% endif %}
                             <div class="grid grid-2 mb-1">
@@ -129,10 +129,10 @@
                                     <input type="text" name="name_{{ loop.index0 }}" value="{{ mapping.name }}" required>
                                 </div>
                                 <div class="form-group mb-1">
-                                    <label>Plex Path</label>
+                                    <label>Silo Path</label>
                                     <input type="text" name="plex_path_{{ loop.index0 }}" value="{{ mapping.plex_path }}"
                                            readonly style="opacity: 0.7;">
-                                    <div class="form-hint">Set by Plex library configuration</div>
+                                    <div class="form-hint">Set by Silo library configuration</div>
                                 </div>
                             </div>
 
@@ -199,7 +199,7 @@
                 </div>
             {% else %}
                 <div class="text-muted" style="font-size: 0.85rem; font-style: italic;">
-                    No path mappings yet. Toggle on to auto-create from Plex library paths.
+                    No path mappings yet. Toggle on to auto-create from Silo library paths.
                 </div>
             {% endif %}
             {% else %}

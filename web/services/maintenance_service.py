@@ -223,7 +223,7 @@ class MaintenanceService:
         load was memoized for the life of the web process; if settings were
         edited afterwards (e.g. path mappings gaining a cache_path) the audit
         kept scanning the old/empty cache path and flagged every tracked file as
-        stale until a container restart. See StudioNirin/PlexCache-D#176.
+        stale until a container restart. See StudioNirin/SiloCache-D#176.
         """
         try:
             mtime = self.settings_file.stat().st_mtime
@@ -288,7 +288,7 @@ class MaintenanceService:
         """Get cache and array directory paths from settings"""
         # Load settings first: _load_settings() clears the cached dirs below when
         # the file changes, so this short-circuit can't return stale paths for
-        # the life of the singleton (StudioNirin/PlexCache-D#176).
+        # the life of the singleton (StudioNirin/SiloCache-D#176).
         settings = self._load_settings()
         if self._cache_dirs and self._array_dirs:
             return self._cache_dirs, self._array_dirs

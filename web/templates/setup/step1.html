@@ -7,13 +7,13 @@
             <i data-lucide="hard-drive"></i>
         </div>
 
-        <h2>Welcome to PlexCache-D</h2>
+        <h2>Welcome to SiloCache-D</h2>
         <p class="description">
             {% if is_unraid %}
-            Intelligent media caching for Plex on Unraid. Cache your frequently-accessed
+            Intelligent media caching for Silo on Unraid. Cache your frequently-accessed
             media to a fast SSD while keeping the rest on your array.
             {% else %}
-            Intelligent media caching for Plex. Cache your frequently-accessed
+            Intelligent media caching for Silo. Cache your frequently-accessed
             media to a fast drive while keeping the rest on your storage pool.
             {% endif %}
         </p>
@@ -96,7 +96,7 @@
                     </button>
                 </div>
                 <p style="margin: 0.75rem 0 0 0; font-size: 0.8rem; color: var(--plex-text-muted); text-align: center;">
-                    After import, you'll verify the Plex connection (URL may differ in Docker)
+                    After import, you'll verify the Silo connection (URL may differ in Docker)
                 </p>
 
                 <div id="import-error" class="alert alert-error" style="display: none; margin-top: 1rem;">
@@ -236,7 +236,7 @@
         .then(data => {
             if (data.success) {
                 if (data.redirect) {
-                    // Import complete with settings - redirect to verify Plex connection
+                    // Import complete with settings - redirect to verify Silo connection
                     btnText.textContent = 'Import Complete!';
                     btnSpinner.style.display = 'none';
                     setTimeout(() => {

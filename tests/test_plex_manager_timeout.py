@@ -66,18 +66,18 @@ class TestRecentlyAddedUsesTheLongTimeout:
         captured = {}
 
         class _CapturingManager:
-            def __init__(self, url, token, **kwargs):
+            def __init__(self, url, token, valid_sections, **kwargs):
                 captured.update(kwargs)
                 captured["url"] = url
 
             def connect(self):
                 return None
 
-        monkeypatch.setattr("core.plex_api.PlexManager", _CapturingManager)
+        monkeypatch.setattr("core.silo_api.SiloManager", _CapturingManager)
 
         cfg = MagicMock()
-        cfg.plex.plex_url = "http://host:32400"
-        cfg.plex.plex_token = "TOKEN"
+        cfg.plex.silo_url = "http://host:32400"
+        cfg.plex.silo_api_key = "TOKEN"
         cfg.plex.plex_db_path = ""
 
         ras.RecentlyAddedService()._connect_plex(cfg)

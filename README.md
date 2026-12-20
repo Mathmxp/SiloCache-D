@@ -1,409 +1,45 @@
-# PlexCache-D V3.2: Automate Plex Media Management
-### Updated 4/6/26
+# SiloCache-D
 
-# Notice - Now on the Unraid Community Apps Store! 
-# Notice - Update to new Dockerised version. For instructions and discussion - https://github.com/StudioNirin/PlexCache-D/discussions/81 
+SiloCache-D moves media from Silo’s Continue Watching, Next Up, and watchlist to a fast cache drive. For TV, it can also cache the next configurable number of episodes. When media falls out of the selected lists and its retention period expires, the original PlexCache-D worker handles returning it to the array or handing it back to Unraid Mover.
 
-## Current Bugs / Todo List
+The dashboard, setup wizard, scheduler, library mappings, cache policies, pins, Recently Added, and maintenance views come from [StudioNirin/PlexCache-D](https://github.com/StudioNirin/PlexCache-D). SiloCache-D replaces the media source with the [Silo v2 API](https://github.com/Silo-Server/silo-server). Local password login is available in **Settings → Security**.
 
-Now moved to a discussion page [HERE](https://github.com/StudioNirin/PlexCache-D/discussions/16)
+## Start on Unraid
 
-## Overview
-Automate Plex media management: Efficiently transfer media from the On Deck/Watchlist to the cache, and seamlessly move watched media back to their respective locations.
-An updated version of the "PlexCache-Refactored" script with various bugfixes and improvements. Hopefully fixed and improved anyway, time will tell!
+Build from this checkout until a fork image is published.
 
-PlexCache efficiently transfers media from the On Deck/Watchlist to the cache and moves watched media back to their respective locations. This Python script reduces energy consumption by minimizing the need to spin up the array/hard drive(s) when watching recurrent media like TV series. It achieves this by moving the media from the OnDeck and watchlist for the main user and/or other users. For TV shows/anime, it also fetches the next specified number of episodes.
-
-## Features
-The original PlexCache app only worked for local users for most features, due to API limitations. V1 of Plexcache-r had some similar limitations, but a lot of those have now been fixed.
-
-- Fetch a specified number of episodes from the "onDeck" for the main user and other users (Local/Remote).
-- Skip fetching onDeck media for specified users (Local/Remote).
-- Fetch a specified number of episodes from the "watchlist" for the main user and other users (Local/Remote).
-- Skip fetching watchlist media for specified users (Local/Remote).
-- (New v2) - .plexcached backup system, so files are not moved off the array and are instead archived to prevent unecessary move operations.
-- Search only the specified libraries.
-- Check for free space before moving any file.
-- (New v2) - Cache retention policies, with automatic removals based on age/priority settings.
-- (New v3) - **Web UI Dashboard** - Browser-based interface for monitoring and configuration.
-- (New v3) - **Scheduled Runs** - Automatic execution with interval or cron scheduling.
-- (New v3) - **Enhanced Webhooks** - Discord and Slack rich message formatting with granular notification levels (Summary, Activity, Errors, Warnings).
-- (New v3) - **Stop Button** - Abort running operations gracefully from the Web UI.
-- (New v3) - **Smart Error Handling** - Migration stops early on critical errors (disk full, permissions).
-- (New v3) - **Async Maintenance** - Background thread execution for maintenance actions (restore, sync, protect, delete, fix) with real-time progress.
-- (New v3) - **Parallel File Operations** - Concurrent file moves/copies with configurable worker count.
-- (New v3) - **Cache Health Audit** - Detect untracked files, orphaned backups, stale entries with one-click fixes.
-- (New v3) - **ZFS Support** - Automatic detection of ZFS pool-only shares with correct path resolution.
-- (New v3) - **Min Free Space** - Safety floor setting to prevent caching when cache drive space is low.
-- (New v3) - **Docker Support** - Official container with Unraid template, auto-setup, and path translation.
-- (New v3) - **Byte-Level Progress** - Smooth progress bar updates every 10MB during file copies, with ETA from copy rate.
-- (New v3.1) - **Plex OAuth Authentication** - Optional login with Plex identity verification (server owner), popup-based OAuth flow, session cookies, rate limiting, CSRF protection, and security headers.
-- (New v3.1) - **Password Fallback** - Optional local password authentication alongside Plex OAuth.
-- (New v3.1) - **Duplicate File Detection** - Surface duplicate warnings on Dashboard and Maintenance pages.
-- (New v3.1) - **Persistent Auth Sessions** - Login sessions survive container restarts.
-- (New v3.1) - **Vendored Frontend Libraries** - Lucide icons and HTMX served locally, no external CDN dependencies.
-- (New v3.1) - **Security Hardening** - CSP, X-Frame-Options, X-Content-Type-Options, and Referrer-Policy headers.
-- (New v3.2) - **Extension-Free Caching** - Cache ALL sibling files (artwork, NFOs, metadata) alongside videos, not just subtitles. Eliminates array spinups caused by Plex reading poster.jpg, .nfo, or other small files.
-- (New v3.2) - **Reference-Counted Directory Files** - Shared files like `poster.jpg` stay cached until the last video in the directory is evicted.
-- (New v3.2) - **Sidecar File Indicators** - Dashboard shows sidecar file counts alongside subtitle counts in the cache browser.
-- (New v3.3) - **Jellyfin (Optional)** - Add Jellyfin 10.9+ alongside Plex, so Jellyfin users' Continue Watching, Next Up and favorites are cached too. See [Jellyfin](#jellyfin-optional).
-- (New v3.3) - **Recently Added** - A page and dashboard widget showing new media, whether it is on the cache or the array, and pins to keep it on the cache.
-- (New v3.3) - **Release to Mover** - Watched files that were never backed up as `.plexcached` are handed back to the Unraid mover instead of being copied to the array.
-- (New v3.3) - **API Access** - An API key so Tautulli or Home Assistant can start or stop a run, even with the Web UI login on.
-- (New v3.3) - **Atomic Cache Copies** - Files are copied under a hidden name and renamed into place once verified, so Plex never sees a partial file.
-- Move watched media present on the cache drive back to the array.
-- Move all sibling files (subtitles, artwork, metadata) along with the media moved to or from the cache.
-- Filter media older than a specified number of days.
-- Run in debug mode for testing.
-- Use of a log file for easy debugging.
-- Use caching system to avoid wastful memory usage and cpu cycles.
-- Use of multitasking to optimize file transfer time.
-- Exit the script if any active session or skip the currently playing media.
-- Send Webhook/Unraid notifications with configurable trigger levels.
-- (New v2) - Unraid Mover exclusion file. This file also allows for manual custom entries. 
-
-
-
-  
-### Project Structure
-
-```
-PlexCache-D/
-├── plexcache.py              # Unified entry point (CLI, Web UI, setup wizard)
-├── core/                     # Core application modules
-│   ├── app.py                # Main orchestrator (PlexCacheApp class)
-│   ├── setup.py              # Interactive setup wizard
-│   ├── config.py             # Configuration management (dataclasses, JSON settings)
-│   ├── logging_config.py     # Logging, rotation, Unraid/webhook notification handlers
-│   ├── system_utils.py       # OS detection, path conversions, file utilities
-│   ├── plex_api.py           # Plex server interactions (OnDeck, Watchlist, RSS feeds)
-│   └── file_operations.py    # File moving, filtering, subtitles, timestamp tracking
-├── web/                      # Web UI (FastAPI + HTMX)
-│   ├── main.py               # FastAPI application (lifespan, middleware, error handlers)
-│   ├── config.py             # Web configuration + shared Jinja2 templates instance
-│   ├── dependencies.py       # Shared instances
-│   ├── routers/              # Route handlers (dashboard, cache, settings, logs, maintenance, operations, setup)
-│   ├── services/             # Business logic layer
-│   │   ├── maintenance_runner.py  # Background maintenance thread runner
-│   │   ├── operation_runner.py    # Background operation runner + activity feed
-│   │   ├── cache_service.py       # Cache analysis and storage stats
-│   │   └── ...                    # Scheduler, settings, import services
-│   ├── templates/            # Jinja2 templates (Plex theme)
-│   └── static/               # CSS, JS assets
-├── docker/                   # Docker support
-│   ├── Dockerfile            # Multi-stage container build
-│   └── docker-entrypoint.sh  # Container startup script
-├── templates/                # Unraid Community Apps store
-│   └── plexcache-d.xml       # Container template (auto-discovered by CA)
-├── tools/                    # Diagnostic utilities
-│   └── audit_cache.py        # Cache diagnostic tool
-├── data/                     # Runtime tracking files (auto-created, JSON)
-├── logs/                     # plexcache.log (rotating, 10MB, 5 backups)
-├── plexcache_settings.json   # User configuration
-├── plexcache_cached_files.txt  # Tracked cache files
-└── unraid_mover_exclusions.txt # Exclude list for the Mover Tuning plugin
+```sh
+docker build -f docker/Dockerfile -t ghcr.io/mathmxp/silocache-d:latest .
+docker compose -f docker/docker-compose.yml up -d
 ```
 
-## Web UI (V3.0+)
+Open the dashboard on port **5757** and complete setup.
 
-PlexCache-D now includes a browser-based dashboard for monitoring and configuration.
+1. In Silo, create a dedicated administrator account API key with access to library roots, the catalog with file paths, profile data, and server-wide playback data. The library-roots request uses Silo’s administrator library listing, which requires an unscoped administrator key with the current API. Enter the key and base server URL in the wizard. `SILO_URL` and `SILO_API_KEY` are optional environment overrides.
+2. Select your video libraries. Verify the Silo path, the matching Unraid user-share path, and the cache path on the same share. For example, `/data/TV/` in Silo may map to `/mnt/user/Media/TV/` and `/mnt/cache/Media/TV/`.
+3. Enable Continue Watching on each monitored profile. The API key’s primary profile is included by default. Use **Settings → Users** to sync and include other accessible profiles on the same account. PIN-protected profiles are outside this integration.
+4. Configure Mover Tuning to honor `unraid_mover_exclusions.txt` in the container’s appdata. Use a **Dry Run** to verify selections and paths before enabling the schedule.
 
-**Start the Web UI:**
-```bash
-python3 plexcache.py --web               # Start on localhost:5000
-python3 plexcache.py --web --host 0.0.0.0  # Listen on all interfaces
-python3 plexcache.py --web --port 8080     # Custom port
+The [Unraid guide](docker/UNRAID_SETUP.md) covers the original cache and array mappings, Mover integration, and maintenance options. The [Unraid container template](templates/silocache-d.xml) is also available for installations using a published image.
+
+## Move and restore behavior
+
+The cache policies, file mover, backup suffix (`.plexcached`), sidecar handling, path mapping format, and Mover exclusion format are inherited from PlexCache-D. SiloCache-D uses its own appdata directory by default. Keep each installation’s state with the media it manages. If switching services, restore the previous installation’s managed files before letting SiloCache-D manage the same library.
+
+The worker skips files Silo reports as playing, including paused playback. Enable **Skip Run if Silo Has Active Playback** to pause the whole run. The worker also holds the run when it cannot identify an active video file or when new playback starts during planning. A failed or incomplete Silo read stops the cache cycle. The adapter uses the selected profiles’ visible Continue Watching and Next Up rows, so changes to their Home settings affect selection.
+
+## Run without Docker
+
+Install `requirements.txt` and start the dashboard to set up the paths and cache policy.
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 silocache.py --web
+python3 silocache.py --dry-run
 ```
 
-**Features:**
-- **Setup Wizard** - Guided first-run configuration with Plex OAuth and security setup
-- **Dashboard** - Real-time cache stats, Plex connection status, recent activity feed
-- **Cached Files** - Sortable file browser with filters, eviction controls
-- **Storage** - Drive analytics, breakdowns by source, largest/oldest files
-- **Maintenance** - Cache health audit, untracked file detection, one-click fixes
-- **Settings** - Full configuration UI with Plex OAuth, library selection, user toggles, test connection
-- **Schedule** - Automatic runs with interval or cron expressions
-- **Logs** - Real-time log viewer with search, filters, and live streaming
-- **Stop Button** - Abort running operations gracefully (stops after current file completes)
-- **Operations** - Run Now with real-time progress banner, ETA, and stop button
-- **Activity Feed** - Recent file operations grouped by run, with TV episodes collapsed by show and persistent history
-- **Maintenance History** - Persistent log of past maintenance actions
-- **Authentication** - Optional Plex OAuth login with password fallback and session management
+The existing `plexcache_settings.json` filename remains supported. Use [the example settings](docs/example_settings.json) for noninteractive configuration. `python3 silocache.py --help` lists the CLI operations.
 
-**Tech Stack:** FastAPI, HTMX, Jinja2, Plex-inspired dark theme
+## Attribution
 
-> **Note:** When running via Docker, the default port is **5757**. When running via CLI, the default port is **5000**.
-
-## Docker Installation (Recommended for Unraid)
-
-PlexCache-D is available as a Docker container, ideal for Unraid users.
-
-**Container Registry:** `ghcr.io/studionirin/plexcache-d`
-
-### Quick Start
-
-```bash
-docker run -d \
-  --name plexcache-d \
-  -p 5757:5757 \
-  -v /mnt/user/appdata/plexcache:/config \
-  -v /mnt/cache:/mnt/cache \
-  -v /mnt/user0:/mnt/user0 \
-  -v /mnt/user:/mnt/user \
-  -e PUID=99 \
-  -e PGID=100 \
-  -e TZ=America/Los_Angeles \
-  ghcr.io/studionirin/plexcache-d:latest
-```
-
-### Unraid Installation
-
-1. Go to **Docker** → **Add Container**
-2. Set **Repository**: `ghcr.io/studionirin/plexcache-d:latest`
-3. Add required volume mappings:
-   - `/config` → `/mnt/user/appdata/plexcache`
-   - `/mnt/cache` → `/mnt/cache` (read-write)
-   - `/mnt/user0` → `/mnt/user0` (read-write)
-   - `/mnt/user` → `/mnt/user` (read-write)
-4. Set **WebUI**: `http://[IP]:[PORT:5757]`
-5. Set a port mapping: `5757:5757`
-6. Click **Apply**
-
-> **Important:** All media paths (`/mnt/cache`, `/mnt/user0`, `/mnt/user`) must be **read-write** for PlexCache-D to move files between cache and array.
-
-### First Run
-
-Open `http://[YOUR_IP]:5757` - the Setup Wizard will guide you through:
-- Plex connection (OAuth or manual token)
-- Library selection with cacheable options
-- User selection for OnDeck/Watchlist monitoring
-- Caching behavior configuration
-- Security settings (optional Plex OAuth authentication)
-
-**Important:** Volume paths for `/mnt/cache`, `/mnt/user0`, and `/mnt/user` must match exactly between container and host for Plex path resolution.
-
-**Mover:** Unraid's built-in mover ignores PlexCache-D's exclude list and moves cached files back to the array. Install the **Mover Tuning** plugin and point it at `unraid_mover_exclusions.txt`; on Unraid 7.2.1 and later, also disable the built-in mover's schedule. See `docker/UNRAID_SETUP.md` for the steps.
-
-## Installation and Setup
-
-There are three ways to run PlexCache-D, depending on your preference:
-
-| | Docker | Manual + Web UI | Manual + CLI |
-|---|---|---|---|
-| **Best for** | Unraid users who prefer containers | Unraid/Linux users who prefer native installs | Lightweight, script-only usage |
-| **Web dashboard** | Yes (always on) | Yes (always on) | No |
-| **Scheduling** | Built-in (via Web UI) | Built-in (via Web UI) | External (cron / User Scripts) |
-| **Auto-start** | Docker restart policy | systemd or User Scripts plugin | cron `@reboot` or User Scripts |
-| **Default port** | 5757 | 5000 | N/A |
-| **Setup** | Web UI wizard on first visit | Web UI wizard on first visit | `--setup` CLI wizard |
-
-### Option 1: Docker (Recommended)
-
-See the [Docker Installation](#docker-installation-recommended-for-unraid) section above.
-
-### Option 2: Manual Install + Web UI
-
-This runs PlexCache-D as a persistent web server with dashboard, scheduler, and all features.
-
-**Prerequisites:**
-- Python 3.9+
-- Git (to clone the repo)
-
-**Install:**
-```bash
-cd /mnt/user/appdata
-git clone https://github.com/StudioNirin/PlexCache-D.git
-cd PlexCache-D
-pip3 install -r requirements.txt
-```
-
-**Start the Web UI:**
-```bash
-python3 plexcache.py --web --host 0.0.0.0           # Listen on all interfaces, port 5000
-python3 plexcache.py --web --host 0.0.0.0 --port 8080  # Custom port
-```
-
-Then open `http://[YOUR_IP]:5000` in your browser. On first run, the Setup Wizard will guide you through configuration.
-
-#### Auto-Start on Boot (Unraid -User Scripts Plugin)
-
-The easiest way to auto-start on Unraid without Docker:
-
-1. Install **User Scripts** from Community Apps (if not already installed)
-2. Go to **Settings** → **User Scripts** → **Add New Script**
-3. Name it `PlexCache-D Web UI`
-4. Click the script name, then **Edit Script** and paste:
-
-```bash
-#!/bin/bash
-cd /mnt/user/appdata/PlexCache-D
-nohup python3 plexcache.py --web --host 0.0.0.0 --port 5000 > /dev/null 2>&1 &
-```
-
-5. Set the schedule to **At Startup of Array**
-6. Click **Apply**
-
-> **Tip:** To stop the server, find the process with `ps aux | grep plexcache` and `kill` it, or use the User Scripts **Stop** button if available.
-
-#### Auto-Start on Boot (Generic Linux -systemd)
-
-For non-Unraid Linux systems, create a systemd service:
-
-```bash
-sudo nano /etc/systemd/system/plexcache-d.service
-```
-
-```ini
-[Unit]
-Description=PlexCache-D Web UI
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=/opt/PlexCache-D
-ExecStart=/usr/bin/python3 plexcache.py --web --host 0.0.0.0 --port 5000
-Restart=on-failure
-RestartSec=10
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable plexcache-d
-sudo systemctl start plexcache-d
-```
-
-Check status with `sudo systemctl status plexcache-d` and logs with `journalctl -u plexcache-d -f`.
-
-### Option 3: Manual Install + CLI Only
-
-This is the original V1/V2 mode -no web server, no dashboard. PlexCache-D runs once, performs caching/eviction, and exits. You schedule it externally.
-
-**Install** (same as Option 2):
-```bash
-cd /mnt/user/appdata
-git clone https://github.com/StudioNirin/PlexCache-D.git
-cd PlexCache-D
-pip3 install -r requirements.txt
-```
-
-**First-time setup:**
-```bash
-python3 plexcache.py --setup
-```
-
-**Run manually:**
-```bash
-python3 plexcache.py                     # Normal run
-python3 plexcache.py --dry-run --verbose # Test run with full debug output
-```
-
-#### Schedule with Cron
-
-```bash
-crontab -e
-```
-
-```
-# Run PlexCache-D every 6 hours
-0 */6 * * * cd /mnt/user/appdata/PlexCache-D && python3 plexcache.py >> /mnt/user/appdata/PlexCache-D/logs/cron.log 2>&1
-```
-
-#### Schedule with Unraid User Scripts
-
-1. Install **User Scripts** from Community Apps
-2. **Add New Script** → name it `PlexCache-D`
-3. **Edit Script:**
-
-```bash
-#!/bin/bash
-cd /mnt/user/appdata/PlexCache-D
-python3 plexcache.py
-```
-
-4. Set schedule (e.g., **Custom** → `0 */6 * * *` for every 6 hours)
-5. Click **Apply**
-
----
-
-For additional help, check the [Wiki](https://github.com/StudioNirin/PlexCache-D/wiki) for detailed guides. If something doesn't make sense or doesn't work, please open a new issue. But don't be upset if the answer is in the Wiki and we mock you for not reading it thoroughly first.
-
-## Jellyfin (optional)
-
-Jellyfin can be added as a second OnDeck source next to Plex, for setups where both servers share the same media. Every enabled Jellyfin user's *Continue Watching* and *Next Up* (plus the next `number_episodes` episodes) are cached like Plex OnDeck items, and files playing on Jellyfin are skipped. There is no Jellyfin watchlist. Plex stays required. Needs **Jellyfin 10.9 or newer** (older servers lack `/UserItems/Resume`, so every run would count as incomplete and nothing would move back to the array).
-
-Enabled when URL and API key are set (Jellyfin Dashboard → API Keys). Env vars override the settings file:
-
-| Env var | Settings key | Example |
-|---|---|---|
-| `JELLYFIN_URL` | `jellyfin_url` | `http://jellyfin:8096` |
-| `JELLYFIN_API_KEY` | `jellyfin_api_key` | |
-| `JELLYFIN_PATH_MAPPINGS` (JSON) | `jellyfin_path_mappings` | `{"/media/": "/mnt/user/plex-media/"}` |
-| `JELLYFIN_SKIP_USERS` (comma-separated) | `jellyfin_skip_users` | `guest,kid` |
-| `JELLYFIN_FAVORITES_TOGGLE` | `jellyfin_favorites_toggle` | `true` |
-
-`jellyfin_path_mappings` translates the paths Jellyfin reports into the paths Plex reports, so the regular path mappings apply. Prefixes match whole folders (`/media` does not match `/media2`), trailing slashes don't matter. Items without a matching prefix are ignored and logged once per library folder as `[JELLYFIN] Skipping unmapped path`.
-
-Jellyfin has no watchlist. With `jellyfin_favorites_toggle` (and `watchlist_toggle`) on, unplayed favorites stand in for it: favorite movies, and the first `watchlist_episodes` unplayed episodes of favorite series (specials skipped). They follow the watchlist rules, including `watchlist_retention_days`, counted from the first run that sees the favorite since Jellyfin doesn't record when it was set.
-
-All enabled Jellyfin users are fetched, regardless of `users_toggle` (that setting only applies to Plex). Use `jellyfin_skip_users` to leave users out.
-
-If any Jellyfin request fails, moving files back to the array is skipped for that run — for Plex files too, since PlexCache can't tell whether a Jellyfin user is still watching them. Remove the Jellyfin URL/API key if Jellyfin is offline for longer.
-
-## Notes
-
-This script might be compatible with other systems, especially Linux-based ones, although I have primarily tested it on Unraid with plex as docker container. While I cannot support every case, it's worth checking the GitHub issues to see if your specific case has already been discussed. Particularly worth checking the original Bexem repo issues page.
-I will still try to help out, but please note that I make no promises in providing assistance for every scenario.
-**It is highly advised to use the setup script.**
-
-## Known Limitations
-
-### Remote/Network Storage
-
-**The `.plexcached` backup system does NOT work with remote or network-attached storage** (e.g., Synology NAS mounted via SMB/NFS).
-
-Why this is a problem:
-- The Unraid mover only moves files on the local array, not remote mounts
-- `.plexcached` backups on remote storage won't protect against anything
-- Remote NAS is typically "always-on" anyway, so there's no array spinup savings
-
-**Recommendation:** In the setup wizard or settings, set libraries on remote storage as **non-cacheable** (`enabled: false` in path_mappings). This prevents PlexCache-D from attempting to manage files it cannot properly protect.
-
-### Dynamix File Integrity False Positives
-
-If you use the **Dynamix File Integrity** plugin on Unraid, you may see "SHA256 hash key mismatch" errors for files managed by PlexCache-D. **These are false positives, not actual corruption.**
-
-Why this happens:
-- Dynamix records hashes using the original filename (e.g., `movie.mkv`)
-- PlexCache-D renames array files to `.plexcached` (e.g., `movie.mkv.plexcached`)
-- Dynamix can't find the original filename and reports it as corrupted/missing
-
-**Your files are intact.** The rename operation does not modify file contents. You can verify by comparing MD5/SHA256 hashes of the cache copy and `.plexcached` backup - they will match.
-
-**Recommendations:**
-- Exclude `*.plexcached` files from Dynamix scanning
-- Or rebuild the Dynamix hash database after PlexCache-D has been running
-- Or exclude PlexCache-D managed directories from integrity scanning
-
-## Disclaimer
-
-This script comes without any warranties, guarantees, or magic powers. By using this script, you accept that you're responsible for any consequences that may result. The author will not be held liable for data loss, corruption, or any other problems you may encounter. So, it's on you to make sure you have backups and test this script thoroughly before you unleash its awesome power.
-
-## Acknowledgments
-
-It seems we all owe a debt of thanks to someone called brimur[^3] for providing the script that served as the foundation and inspiration for this project. That was long before my time on it though, the first iteration I saw was by bexem[^4], who also has my thanks. But the biggest contributor to this continuation of the project was by bbergle[^5], who put in all the work on refactoring and cleaning up all the code into bite-sized chunks that were understandable to a novice like myself. All I did then was go through it all and try and make the wierd janky Plex API actually kinda work, for what I needed it to do anyway!
-
-And my first personal thankyou to [Brandon-Haney](https://github.com/Brandon-Haney) who has contributed a whole bunch of updates. I haven't yet merged them as of writing this, but he's gone through basically every file so I figured he deserved a pre-emptive thanks!
-
-
-[^1]: Remote users do not have individual watchlists accessible by the API. It's unfortunately not a thing. So instead I am using the available RSS feed as a workaround. The downside of this is... 
-[^2]: ...that it is an all-or-nothing proposal for remote users. Local users can still be toggled on a per-user basis.
-[^3]: [brimur/preCachePlexOnDeckEpiosodes.py](https://gist.github.com/brimur/95277e75ca399d5d52b61e6aa192d1cd)
-[^4]: https://github.com/bexem/PlexCache
-[^5]: https://github.com/BBergle/PlexCache
-
-
-
-
+SiloCache-D is a fork of [PlexCache-D](https://github.com/StudioNirin/PlexCache-D). See [LICENSE.txt](LICENSE.txt) for the upstream copyright and license.

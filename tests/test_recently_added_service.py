@@ -412,7 +412,7 @@ class TestUnreadableLibraries:
 
     def _settings(self, tmp_path):
         data = {
-            "PLEX_URL": "http://x", "PLEX_TOKEN": "t", "number_episodes": 5,
+            "SILO_URL": "http://x", "SILO_API_KEY": "t", "number_episodes": 5,
             "valid_sections": [1], "days_to_monitor": 7, "users_toggle": True,
             "watchlist_toggle": True, "watchlist_episodes": 3, "watched_move": True,
             "cache_dir": "/mnt/cache/", "max_concurrent_moves_array": 2,
@@ -433,7 +433,7 @@ class TestUnreadableLibraries:
         fake_pm = MagicMock()
         fake_pm.connect.return_value = None
         fake_pm.get_recently_added_media.return_value = result
-        with patch("core.plex_api.PlexManager", return_value=fake_pm):
+        with patch("core.silo_api.SiloManager", return_value=fake_pm):
             return svc.get_recently_added(days=7, max_items=100)
 
     def test_partial_failure_keeps_the_page_but_names_the_library(self, tmp_path):
@@ -566,10 +566,10 @@ class TestScanDirectoryMemo:
         module-level singleton shared across requests."""
         svc = _service(on_disk={"/mnt/cache/movies/Movie.mkv"})
         seen = []
-        svc._scan_associated_files = lambda p, c=None: (seen.append(id(c)), [])[1]
+        svc._scan_associated_files = lambda p, c=None: (seen.append(c), [])[1]
         _enrich(svc, [_item()])
         _enrich(svc, [_item()])
-        assert len(seen) == 2 and seen[0] != seen[1]
+        assert len(seen) == 2 and seen[0] is not seen[1]
 
 
 class TestGetRecentlyAddedEndToEnd:
@@ -580,7 +580,7 @@ class TestGetRecentlyAddedEndToEnd:
 
     def _settings(self, tmp_path):
         data = {
-            "PLEX_URL": "http://x", "PLEX_TOKEN": "t", "number_episodes": 5,
+            "SILO_URL": "http://x", "SILO_API_KEY": "t", "number_episodes": 5,
             "valid_sections": [1], "days_to_monitor": 7, "users_toggle": True,
             "watchlist_toggle": True, "watchlist_episodes": 3, "watched_move": True,
             "cache_dir": "/mnt/cache/", "max_concurrent_moves_array": 2,
@@ -615,7 +615,7 @@ class TestGetRecentlyAddedEndToEnd:
         fake_pm.connect.return_value = None
         fake_pm.get_recently_added_media.return_value = RecentlyAddedResult(items=items)
 
-        with patch("core.plex_api.PlexManager", return_value=fake_pm):
+        with patch("core.silo_api.SiloManager", return_value=fake_pm):
             res = svc.get_recently_added(days=7, max_items=100)
 
         assert res["available"] is True

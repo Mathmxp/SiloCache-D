@@ -11,7 +11,7 @@
         {% if not libraries %}
         <div class="alert alert-error">
             <i data-lucide="alert-circle"></i>
-            <span>Could not fetch libraries from Plex. Please check your connection.</span>
+            <span>Could not fetch libraries from Silo. Please check your connection.</span>
         </div>
         {% else %}
 
@@ -76,7 +76,7 @@
         <div class="form-group">
             <label>Path Mappings <span style="font-weight: normal; color: var(--plex-text-muted);">(Advanced)</span></label>
             <p class="help-text" style="margin-bottom: 0.75rem;">
-                Leave this empty and PlexCache fills the paths in from your Plex libraries when you click Next.
+                Leave this empty and SiloCache fills the paths in from your Silo libraries when you click Next.
                 If one looks wrong, it shows them here before moving on.
                 {% if is_unraid %}The cache path has to be the cache side of the same share as the real path,
                 for example <code>/mnt/user/Media/Movies/</code> caches to <code>/mnt/cache/Media/Movies/</code>.{% endif %}
@@ -127,7 +127,7 @@
                                        style="flex: 1;" placeholder="e.g., Movies">
                             </div>
                             <div style="display: flex; gap: 0.5rem; align-items: center;">
-                                <strong style="width: 110px; font-size: 0.85rem; color: var(--text-secondary);">Plex Path:</strong>
+                                <strong style="width: 110px; font-size: 0.85rem; color: var(--text-secondary);">Silo Path:</strong>
                                 <input type="text" name="mapping_plex_path_{{ loop.index0 }}" value="{{ mapping.plex_path }}"
                                        style="flex: 1;" placeholder="/data/movies/">
                             </div>
@@ -227,7 +227,7 @@
                                style="flex: 1;" placeholder="e.g., Movies">
                     </div>
                     <div style="display: flex; gap: 0.5rem; align-items: center;">
-                        <strong style="width: 110px; font-size: 0.85rem; color: var(--text-secondary);">Plex Path:</strong>
+                        <strong style="width: 110px; font-size: 0.85rem; color: var(--text-secondary);">Silo Path:</strong>
                         <input type="text" name="mapping_plex_path_${mappingCount}" value=""
                                style="flex: 1;" placeholder="/data/movies/">
                     </div>
