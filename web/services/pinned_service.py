@@ -67,8 +67,10 @@ class PinnedService:
         if not plex_url or not plex_token:
             return None
         try:
-            from plexapi.server import PlexServer
-            return PlexServer(plex_url, plex_token, timeout=30)
+            from core.silo_api import SiloManager
+            plex = SiloManager(plex_url, plex_token, plex_settings.get("valid_sections", []), timeout=30)
+            plex.connect()
+            return plex
         except Exception as e:
             logger.warning(f"PinnedService: could not connect to Plex: {e}")
             return None
@@ -160,7 +162,7 @@ class PinnedService:
             return []
 
         try:
-            item = plex.fetchItem(int(rating_key))
+            item = plex.fetchItem(int(rating_key) if str(rating_key).isdecimal() else rating_key)
         except Exception as e:
             logger.warning(f"PinnedService.expand: fetchItem({rating_key}) failed: {e}")
             return []
@@ -424,7 +426,7 @@ class PinnedService:
         if pin_type not in ("season", "episode") or plex is None:
             return fallback
         try:
-            item = plex.fetchItem(int(rating_key))
+            item = plex.fetchItem(int(rating_key) if str(rating_key).isdecimal() else rating_key)
         except Exception:
             return fallback
 
@@ -592,7 +594,7 @@ class PinnedService:
             return result
 
         try:
-            item = plex.fetchItem(int(rating_key))
+            item = plex.fetchItem(int(rating_key) if str(rating_key).isdecimal() else rating_key)
         except Exception:
             return result
 

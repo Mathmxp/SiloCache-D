@@ -1,8 +1,8 @@
 {
-    "_comment": "PlexCache-R Example Settings — see docs for full details",
+    "_comment": "SiloCache-D Example Settings — see docs for full details",
 
-    "PLEX_URL": "http://192.168.1.100:32400/",
-    "PLEX_TOKEN": "your-plex-token-here",
+    "SILO_URL": "http://silo.local",
+    "SILO_API_KEY": "your-silo-administrator-api-key",
 
     "path_mappings": [
         {
@@ -55,25 +55,7 @@
     "watchlist_episodes": 3,
 
     "users_toggle": true,
-    "users": [
-        {
-            "title": "MainUser",
-            "token": "main-user-token",
-            "is_local": true,
-            "skip_ondeck": false,
-            "skip_watchlist": false
-        },
-        {
-            "title": "FamilyMember",
-            "token": "family-member-token",
-            "is_local": false,
-            "skip_ondeck": false,
-            "skip_watchlist": false
-        }
-    ],
-
-    "remote_watchlist_toggle": false,
-    "remote_watchlist_rss_url": "",
+    "users": [],
 
     "watched_move": true,
     "cache_retention_hours": 12,

@@ -63,15 +63,16 @@
 
         <h2 style="text-align: center;">Security</h2>
         <p class="description" style="text-align: center;">
-            Protect your PlexCache-D instance with authentication.
+            Protect your SiloCache-D instance with authentication.
             You can skip this and configure it later in Settings.
         </p>
 
+        {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
         <!-- Auth toggle -->
         <div class="security-toggle-row">
             <div>
                 <strong style="color: var(--plex-text);">Require Login</strong>
-                <div class="help-text" style="margin-top: 2px;">Only the Plex server owner can sign in to access the Web UI</div>
+                <div class="help-text" style="margin-top: 2px;">Require the dashboard username and password</div>
             </div>
             <label class="toggle-switch">
                 <input type="checkbox" id="auth_enabled" name="auth_enabled" value="on"
@@ -83,24 +84,6 @@
 
         <!-- Auth details (shown when enabled) -->
         <div id="auth-details" style="{% if not auth_enabled %}display: none;{% endif %}">
-
-            <!-- Admin identity -->
-            {% if admin_username %}
-            <div class="admin-identity-box">
-                <i data-lucide="user-check"></i>
-                <div>
-                    <strong>{{ admin_username }}</strong>
-                    <span style="color: var(--plex-text-muted); font-size: 0.85rem;"> will be the admin account</span>
-                </div>
-            </div>
-            {% else %}
-            <div class="admin-identity-box" style="background: rgba(229, 160, 13, 0.08); border-color: rgba(229, 160, 13, 0.2);">
-                <i data-lucide="user" style="color: var(--plex-orange);"></i>
-                <div>
-                    <span style="color: var(--plex-text-muted); font-size: 0.85rem;">Admin identity will be captured from your Plex account</span>
-                </div>
-            </div>
-            {% endif %}
 
             <!-- Session duration -->
             <div class="form-group" style="margin-bottom: 0;">
@@ -118,23 +101,7 @@
 
             <!-- Password fallback -->
             <div style="background: var(--surface-secondary); padding: 1rem; border-radius: var(--plex-radius-sm);">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-                    <div>
-                        <strong style="color: var(--plex-text); font-size: 0.95rem;">
-                            <i data-lucide="key" style="width: 16px; height: 16px; vertical-align: middle; color: var(--plex-orange);"></i>
-                            Password Fallback
-                        </strong>
-                        <div class="help-text" style="margin-top: 2px;">Optional password login when Plex OAuth is unavailable</div>
-                    </div>
-                    <label class="toggle-switch">
-                        <input type="checkbox" id="auth_password_enabled" name="auth_password_enabled" value="on"
-                               {% if auth_password_enabled %}checked{% endif %}
-                               onchange="togglePasswordSectionSetup()">
-                        <span class="toggle-slider"></span>
-                    </label>
-                </div>
-
-                <div id="password-section" style="{% if not auth_password_enabled %}display: none;{% endif %} margin-top: 1rem;">
+                <div id="password-section">
                     <div class="password-fields">
                         <div class="form-group" style="margin-bottom: 0;">
                             <label for="auth_password_username">Username</label>
@@ -180,16 +147,5 @@ function toggleAuthDetails() {
     document.getElementById('auth-details').style.display = enabled ? '' : 'none';
 }
 
-// Setup-only: clears the fields on disable so the wizard doesn't submit stale
-// values. The settings page (settings/security.html) has a same-named toggle
-// that preserves the fields, so keep these two functions distinct.
-function togglePasswordSectionSetup() {
-    var enabled = document.getElementById('auth_password_enabled').checked;
-    document.getElementById('password-section').style.display = enabled ? '' : 'none';
-    if (!enabled) {
-        document.getElementById('auth_password_username').value = '';
-        document.getElementById('auth_password').value = '';
-    }
-}
 </script>
 {% endblock %}

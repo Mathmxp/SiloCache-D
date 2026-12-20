@@ -135,7 +135,7 @@ def test_every_icon_circle_and_label_is_shared():
     assert not re.search(r'class="di-icon" data-di-shared="icon"[^>]*><i (?!data-di-anchor)(?![^>]*data-di-anchor)', BANNER)
     labels = re.findall(r'<span class="di-label"[^>]*>[^<]*', BANNER)
     unshared = [l for l in labels if "data-di-shared" not in l]
-    assert unshared == ['<span class="di-label">PlexCache Ready'], unshared  # the Ready title is extra content
+    assert unshared == ['<span class="di-label">SiloCache Ready'], unshared  # the Ready title is extra content
     spinners = re.findall(r'<div class="di-spinner"[^>]*>', BANNER)
     assert spinners and all('data-di-shared="spinner"' in s for s in spinners), spinners
 

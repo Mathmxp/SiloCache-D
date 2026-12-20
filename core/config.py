@@ -100,6 +100,8 @@ class PathConfig:
 @dataclass
 class PlexConfig:
     """Configuration for Plex server settings."""
+    silo_url: str = ""
+    silo_api_key: str = ""
     plex_url: str = ""
     plex_token: str = ""
     valid_sections: Optional[List[int]] = None
@@ -479,8 +481,10 @@ class ConfigManager:
     
     def _load_plex_config(self) -> None:
         """Load Plex-related configuration."""
-        self.plex.plex_url = self.settings_data['PLEX_URL']
-        self.plex.plex_token = self.settings_data['PLEX_TOKEN']
+        self.plex.silo_url = str(os.getenv("SILO_URL") or self.settings_data.get("SILO_URL", "")).strip()
+        self.plex.silo_api_key = str(os.getenv("SILO_API_KEY") or self.settings_data.get("SILO_API_KEY", "")).strip()
+        self.plex.plex_url = self.settings_data.get('PLEX_URL', '')
+        self.plex.plex_token = self.settings_data.get('PLEX_TOKEN', '')
         self.plex.number_episodes = self.settings_data['number_episodes']
         self.plex.valid_sections = self.settings_data['valid_sections']
         self.plex.days_to_monitor = self.settings_data['days_to_monitor']
@@ -864,7 +868,7 @@ class ConfigManager:
 
         # Core required fields (always required)
         required_fields = [
-            'PLEX_URL', 'PLEX_TOKEN', 'number_episodes', 'valid_sections',
+            'number_episodes', 'valid_sections',
             'days_to_monitor', 'users_toggle', 'watchlist_toggle',
             'watchlist_episodes', 'watched_move', 'cache_dir',
             'max_concurrent_moves_array', 'max_concurrent_moves_cache'
@@ -892,6 +896,8 @@ class ConfigManager:
 
         # Core type checks (always validated)
         type_checks = {
+            'SILO_URL': str,
+            'SILO_API_KEY': str,
             'PLEX_URL': str,
             'PLEX_TOKEN': str,
             'number_episodes': int,
@@ -960,11 +966,10 @@ class ConfigManager:
             if value < 0:
                 errors.append(f"'{field}' must be non-negative, got {value}")
 
-        # Validate non-empty URL and token
-        if not self.settings_data.get('PLEX_URL', '').strip():
-            errors.append("'PLEX_URL' cannot be empty")
-        if not self.settings_data.get('PLEX_TOKEN', '').strip():
-            errors.append("'PLEX_TOKEN' cannot be empty")
+        # Legacy configurations remain readable for backup and migration.
+        silo_configured = self.plex.silo_url or self.plex.silo_api_key
+        if silo_configured and not (self.plex.silo_url and self.plex.silo_api_key):
+            errors.append("Configure both SILO_URL and SILO_API_KEY")
 
         if errors:
             error_msg = "Configuration validation errors: " + "; ".join(errors)

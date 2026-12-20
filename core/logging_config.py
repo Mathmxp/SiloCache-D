@@ -605,7 +605,7 @@ class WebhookHandler(logging.Handler):
             "color": self._get_status_color(),
             "fields": fields,
             "footer": {
-                "text": "PlexCache-D"
+                "text": "SiloCache-D"
             },
             "timestamp": datetime.utcnow().isoformat() + "Z"
         }
@@ -700,7 +700,7 @@ class WebhookHandler(logging.Handler):
             "elements": [
                 {
                     "type": "mrkdwn",
-                    "text": f"PlexCache-D • {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+                    "text": f"SiloCache-D • {datetime.now().strftime('%Y-%m-%d %H:%M')}"
                 }
             ]
         })

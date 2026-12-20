@@ -1,17 +1,15 @@
 """Setup wizard routes for first-run configuration"""
 
-import json
 import os
-import uuid
-import time
-import requests
 from typing import Optional, Dict, Any, List
 
-from fastapi import APIRouter, Depends, Request, Form, Query
+from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from starlette.datastructures import ImmutableMultiDict
 
-from web.config import templates, PROJECT_ROOT, PLEXCACHE_PRODUCT_VERSION
+from core.silo_api import SiloManager
+
+from web.config import templates, PROJECT_ROOT
 from web.dependencies import parse_form
 from web.services import get_settings_service
 from core.system_utils import check_cache_share_alignment, suggest_mapping_paths
@@ -21,12 +19,6 @@ router = APIRouter()
 # Where Unraid user shares appear inside the container. Setup checks real
 # paths against it; tests point it at a temporary folder.
 USER_SHARES_ROOT = "/mnt/user"
-
-# PlexCache-D OAuth identifiers
-PLEXCACHE_PRODUCT_NAME = 'PlexCache-D'
-
-# Store OAuth state in memory (cleared on restart, which is fine for setup)
-_oauth_state: Dict[str, Any] = {}
 
 # Store setup wizard state in memory until completion
 # This prevents writing partial/broken config if setup is abandoned
@@ -60,22 +52,13 @@ def is_setup_complete() -> bool:
     """Check if initial setup has been completed"""
     settings_service = get_settings_service()
     settings = settings_service.get_all()
-
-    # Setup is complete if we have Plex URL and token configured
-    plex_url = settings.get("PLEX_URL", "")
-    plex_token = settings.get("PLEX_TOKEN", "")
+    if not settings.get("path_mappings"):
+        return False
+    connection = settings_service.get_plex_settings()
+    plex_url = connection["plex_url"]
+    plex_token = connection["plex_token"]
 
     return bool(plex_url and plex_token)
-
-
-def get_or_create_client_id(settings: Dict) -> str:
-    """Get existing client ID or create a new one"""
-    # Check setup state first, then saved settings
-    if "plexcache_client_id" in _setup_state:
-        return _setup_state["plexcache_client_id"]
-    if "plexcache_client_id" in settings:
-        return settings["plexcache_client_id"]
-    return str(uuid.uuid4())
 
 
 @router.get("/setup", response_class=HTMLResponse)
@@ -86,6 +69,10 @@ def setup_wizard(request: Request, step: int = 1):
 
     # Merge saved settings with in-memory setup state (setup state takes priority)
     settings = {**saved_settings, **_setup_state}
+    settings["SILO_URL"] = os.getenv("SILO_URL") or settings.get("SILO_URL", "")
+    settings["SILO_API_KEY"] = os.getenv("SILO_API_KEY") or settings.get("SILO_API_KEY", "")
+    if step not in range(1, 8):
+        return RedirectResponse(url="/setup", status_code=303)
 
     # Get any existing values for pre-population
     context = {
@@ -97,14 +84,14 @@ def setup_wizard(request: Request, step: int = 1):
 
     # Add step-specific data
     if step == 2:
-        # Plex connection - check for existing values
-        context["plex_url"] = settings.get("PLEX_URL", "")
-        context["plex_token"] = settings.get("PLEX_TOKEN", "")
+        # Silo connection - check for existing values
+        context["plex_url"] = settings.get("SILO_URL", "")
+        context["has_api_key"] = bool(settings.get("SILO_API_KEY"))
 
     elif step == 3:
         # Libraries - use cached data if available, otherwise fetch from Plex
-        plex_url = settings.get("PLEX_URL", "")
-        plex_token = settings.get("PLEX_TOKEN", "")
+        plex_url = settings.get("SILO_URL", "")
+        plex_token = settings.get("SILO_API_KEY", "")
         if "_cached_libraries" in _setup_state:
             # Use cached libraries for faster back-navigation
             context["libraries"] = _setup_state["_cached_libraries"]
@@ -122,16 +109,17 @@ def setup_wizard(request: Request, step: int = 1):
 
     elif step == 4:
         # Users - use cached data if available, otherwise fetch from Plex
-        plex_url = settings.get("PLEX_URL", "")
-        plex_token = settings.get("PLEX_TOKEN", "")
+        plex_url = settings.get("SILO_URL", "")
+        plex_token = settings.get("SILO_API_KEY", "")
         if "_cached_users" in _setup_state:
             # Use cached users for faster back-navigation
             context["users"] = _setup_state["_cached_users"]
         elif plex_url and plex_token:
             # Fetch and cache users
-            users = settings_service.get_plex_users(
-                plex_url=plex_url, plex_token=plex_token
-            )
+            try:
+                users = settings_service.get_plex_users(plex_url, plex_token)
+            except (OSError, ValueError, KeyError):
+                return RedirectResponse(url="/setup?step=2", status_code=303)
             _setup_state["_cached_users"] = users
             context["users"] = users
         context["users_toggle"] = settings.get("users_toggle", True)
@@ -161,10 +149,10 @@ def setup_wizard(request: Request, step: int = 1):
 
     elif step == 7:
         # Summary - gather all configured settings from setup state
-        context["plex_url"] = settings.get("PLEX_URL", "")
+        context["plex_url"] = settings.get("SILO_URL", "")
         context["libraries_count"] = len(settings.get("valid_sections", []))
         context["path_mappings_count"] = len(settings.get("path_mappings", []))
-        context["users_count"] = len(settings.get("users", [])) + 1  # +1 for main account
+        context["users_count"] = len(settings.get("users", []))
         context["auth_enabled"] = settings.get("auth_enabled", False)
 
     return templates.TemplateResponse(request, f"setup/step{step}.html", context)
@@ -180,36 +168,28 @@ def setup_step1_post(request: Request):
 def setup_step2_post(
     request: Request,
     plex_url: str = Form(...),
-    plex_token: str = Form(...)
+    plex_token: str = Form("")
 ):
     """Handle step 2 (Plex Connection) form submission"""
-    # Validate connection before storing in memory
+    saved = get_settings_service().get_all()
+    plex_url = (os.getenv("SILO_URL") or plex_url).strip()
+    plex_token = (os.getenv("SILO_API_KEY") or plex_token
+                  or _setup_state.get("SILO_API_KEY") or saved.get("SILO_API_KEY", "")).strip()
     try:
-        from plexapi.server import PlexServer
-        plex = PlexServer(plex_url, plex_token, timeout=10)
-        server_name = plex.friendlyName
-    except Exception as e:
-        # Return to step 2 with error
-        return templates.TemplateResponse(
-            request,
-            "setup/step2.html",
-            {
-                "page_title": "Setup",
-                "step": 2,
-                "total_steps": 7,
-                "plex_url": plex_url,
-                "plex_token": plex_token,
-                "error": f"Could not connect to Plex: {str(e)}"
-            }
-        )
+        silo = SiloManager(plex_url, plex_token)
+        silo.connect()
+        silo.get_active_sessions()
+        if not silo.sections():
+            raise ValueError("Create an enabled movie or series library in Silo")
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        return templates.TemplateResponse(request, "setup/step2.html", {
+            "page_title": "Setup", "step": 2, "total_steps": 7,
+            "plex_url": plex_url, "has_api_key": bool(plex_token), "error": str(exc),
+        })
 
-    # Store in memory (not to disk yet)
-    client_id = get_or_create_client_id({})
-    update_setup_state({
-        "PLEX_URL": plex_url,
-        "PLEX_TOKEN": plex_token,
-        "plexcache_client_id": client_id
-    })
+    update_setup_state({"SILO_URL": plex_url})
+    if not os.getenv("SILO_API_KEY"):
+        update_setup_state({"SILO_API_KEY": plex_token})
 
     # Invalidate caches to force refresh with new credentials
     settings_service = get_settings_service()
@@ -383,100 +363,21 @@ def setup_step4_post(request: Request, form_data: ImmutableMultiDict = Depends(p
 
     users_toggle = form_data.get("users_toggle") == "on"
 
-    # Build user list - prefer prefetched tokens for speed
+    profiles = _setup_state.get("_cached_users", [])
+    saved = get_settings_service().get_all()
+    existing = {str(user.get("id")): user for user in saved.get("users", [])}
     users = []
-    if users_toggle:
-        prefetched_tokens = _setup_state.get("_prefetched_user_tokens", {})
-
-        if prefetched_tokens:
-            # Use prefetched tokens (fast path)
-            for username, user_data in prefetched_tokens.items():
-                # Check if user is selected
-                if form_data.get(f"user_{username}") != "on":
-                    continue
-
-                skip_ondeck = form_data.get(f"skip_ondeck_{username}") == "on"
-                skip_watchlist = form_data.get(f"skip_watchlist_{username}") == "on"
-
-                users.append({
-                    "title": user_data["title"],
-                    "id": user_data["id"],
-                    "uuid": user_data["uuid"],
-                    "token": user_data["token"],
-                    "is_local": user_data["is_local"],
-                    "skip_ondeck": skip_ondeck,
-                    "skip_watchlist": skip_watchlist
-                })
-        else:
-            # Fallback: fetch tokens now (slow path - prefetch didn't complete)
-            plex_url = _setup_state.get("PLEX_URL", "")
-            plex_token = _setup_state.get("PLEX_TOKEN", "")
-
-            if plex_url and plex_token:
-                try:
-                    from plexapi.server import PlexServer
-                    plex = PlexServer(plex_url, plex_token, timeout=10)
-
-                    for plex_user in plex.myPlexAccount().users():
-                        username = plex_user.title
-
-                        # Check if user is selected
-                        if form_data.get(f"user_{username}") != "on":
-                            continue
-
-                        # Attempt to get user token (may return None due to Plex API changes)
-                        try:
-                            token = plex_user.get_token(plex.machineIdentifier)
-                        except Exception:
-                            token = None
-
-                        # Get user ID and UUID
-                        user_id = getattr(plex_user, "id", None)
-                        user_uuid = None
-                        thumb = getattr(plex_user, "thumb", "")
-                        if thumb and "/users/" in thumb:
-                            try:
-                                user_uuid = thumb.split("/users/")[1].split("/")[0]
-                            except (IndexError, AttributeError):
-                                pass
-
-                        is_home = getattr(plex_user, "home", False)
-                        skip_ondeck = form_data.get(f"skip_ondeck_{username}") == "on"
-                        skip_watchlist = form_data.get(f"skip_watchlist_{username}") == "on"
-
-                        users.append({
-                            "title": username,
-                            "id": user_id,
-                            "uuid": user_uuid,
-                            "token": token,
-                            "is_local": bool(is_home),
-                            "skip_ondeck": skip_ondeck,
-                            "skip_watchlist": skip_watchlist
-                        })
-                except Exception:
-                    pass
-
-    # Build skip lists
-    skip_ondeck = [u["title"] for u in users if u.get("skip_ondeck")]
-    skip_watchlist = [u["title"] for u in users if u.get("skip_watchlist")]
-
-    # Get RSS URL for remote watchlists (optional)
-    remote_watchlist_rss_url = form_data.get("remote_watchlist_rss_url", "").strip()
-    remote_watchlist_toggle = bool(remote_watchlist_rss_url)
-
-    # Store in memory (not to disk yet)
-    update_setup_state({
-        "users_toggle": users_toggle,
-        "users": users,
-        "skip_ondeck": skip_ondeck,
-        "skip_watchlist": skip_watchlist,
-        "remote_watchlist_toggle": remote_watchlist_toggle,
-        "remote_watchlist_rss_url": remote_watchlist_rss_url
-    })
-
-    # Clean up prefetched tokens - no longer needed
-    if "_prefetched_user_tokens" in _setup_state:
-        del _setup_state["_prefetched_user_tokens"]
+    for profile in profiles:
+        profile_id = profile["id"]
+        primary = profile["is_admin"]
+        included = users_toggle and form_data.get(f"user_{profile_id}") == "on"
+        user = {**existing.get(str(profile_id), {}), **profile}
+        user.pop("token", None)
+        user["skip_ondeck"] = not primary and (not included or form_data.get(f"skip_ondeck_{profile_id}") == "on")
+        user["skip_watchlist"] = not primary and (not included or form_data.get(f"skip_watchlist_{profile_id}") == "on")
+        users.append(user)
+    update_setup_state({"users_toggle": users_toggle, "users": users,
+                        "remote_watchlist_toggle": False, "auth_link_enabled": False})
 
     return RedirectResponse(url="/setup?step=5", status_code=303)
 
@@ -541,36 +442,24 @@ def setup_step6_post(request: Request, form_data: ImmutableMultiDict = Depends(p
     if auth_enabled:
         auth_state["auth_session_hours"] = int(form_data.get("auth_session_hours") or 24)
 
-        # Capture admin identity using the Plex token from step 2
-        plex_token = _setup_state.get("PLEX_TOKEN", "")
-        if plex_token:
-            try:
-                from plexapi.myplex import MyPlexAccount
-                account = MyPlexAccount(token=plex_token)
-                account_id = str(account.id) if hasattr(account, 'id') else ""
-                username = account.username if hasattr(account, 'username') else ""
-
-                if account_id:
-                    auth_state["auth_admin_plex_id"] = account_id
-                    auth_state["auth_admin_username"] = username
-            except Exception:
-                pass
-
-        # Password fallback — only save credentials when toggle is on
-        password_enabled = form_data.get("auth_password_enabled") == "on"
-        auth_state["auth_password_enabled"] = password_enabled
-
-        if password_enabled:
-            pw_username = form_data.get("auth_password_username", "").strip()
-            pw_password = form_data.get("auth_password", "").strip()
-
-            if pw_username:
-                auth_state["auth_password_username"] = pw_username
-            if pw_password:
-                from web.services.auth_service import AuthService
-                pw_hash, pw_salt = AuthService.hash_password(pw_password)
-                auth_state["auth_password_hash"] = pw_hash
-                auth_state["auth_password_salt"] = pw_salt
+        pw_username = form_data.get("auth_password_username", "").strip()
+        pw_password = form_data.get("auth_password", "")
+        saved = get_settings_service().get_all()
+        saved_hash = saved.get("auth_password_hash")
+        saved_salt = saved.get("auth_password_salt")
+        if not pw_username or not (pw_password or (saved_hash and saved_salt)):
+            return templates.TemplateResponse(request, "setup/step6.html", {
+                "page_title": "Setup", "step": 6, "total_steps": 7,
+                "auth_enabled": True, "auth_password_enabled": True,
+                "auth_password_username": pw_username,
+                "auth_session_hours": auth_state["auth_session_hours"],
+                "error": "Enter a username and password to require dashboard login.",
+            }, status_code=400)
+        if pw_password:
+            from web.services.auth_service import AuthService
+            saved_hash, saved_salt = AuthService.hash_password(pw_password)
+        auth_state.update(auth_password_enabled=True, auth_password_username=pw_username,
+                          auth_password_hash=saved_hash, auth_password_salt=saved_salt)
 
     update_setup_state(auth_state)
     return RedirectResponse(url="/setup?step=7", status_code=303)
@@ -583,13 +472,16 @@ def setup_complete_post(request: Request):
 
     # Get existing settings and merge with setup state
     settings = settings_service.get_all()
-    settings.update(_setup_state)
+    settings.update({key: value for key, value in _setup_state.items() if not key.startswith("_")})
 
     # Mark setup as complete
     settings["firststart"] = False
 
     # Write everything to disk
-    settings_service._save_raw(settings)
+    if not settings.get("path_mappings") or not (os.getenv("SILO_URL") or settings.get("SILO_URL")):
+        return RedirectResponse(url="/setup?step=2", status_code=303)
+    if not settings_service._save_raw(settings):
+        return HTMLResponse("Unable to save SiloCache-D settings", status_code=500)
 
     # Clear the in-memory setup state
     clear_setup_state()
@@ -599,303 +491,6 @@ def setup_complete_post(request: Request):
 
 
 # OAuth endpoints for Plex authentication
-@router.post("/setup/oauth/start")
-def oauth_start(request: Request):
-    """Start Plex OAuth flow - returns auth URL"""
-    settings_service = get_settings_service()
-    settings = settings_service.get_all()
-
-    client_id = get_or_create_client_id(settings)
-
-    # Store client ID in memory
-    update_setup_state({"plexcache_client_id": client_id})
-
-    headers = {
-        'Accept': 'application/json',
-        'X-Plex-Product': PLEXCACHE_PRODUCT_NAME,
-        'X-Plex-Version': PLEXCACHE_PRODUCT_VERSION,
-        'X-Plex-Client-Identifier': client_id,
-    }
-
-    try:
-        response = requests.post(
-            'https://plex.tv/api/v2/pins',
-            headers=headers,
-            data={'strong': 'true'},
-            timeout=30
-        )
-        response.raise_for_status()
-        pin_data = response.json()
-    except requests.RequestException as e:
-        return JSONResponse({"success": False, "error": str(e)})
-
-    pin_id = pin_data.get('id')
-    pin_code = pin_data.get('code')
-
-    if not pin_id or not pin_code:
-        return JSONResponse({"success": False, "error": "Invalid response from Plex"})
-
-    # Store pin for polling
-    _oauth_state[client_id] = {
-        "pin_id": pin_id,
-        "pin_code": pin_code,
-        "created": time.time()
-    }
-
-    auth_url = f"https://app.plex.tv/auth#?clientID={client_id}&code={pin_code}&context%5Bdevice%5D%5Bproduct%5D={PLEXCACHE_PRODUCT_NAME}"
-
-    return JSONResponse({
-        "success": True,
-        "auth_url": auth_url,
-        "client_id": client_id
-    })
-
-
-@router.get("/setup/oauth/poll")
-def oauth_poll(client_id: str = Query(...)):
-    """Poll for OAuth completion"""
-    if client_id not in _oauth_state:
-        return JSONResponse({"success": False, "error": "Invalid client ID"})
-
-    state = _oauth_state[client_id]
-
-    # Reject expired OAuth state (10-minute window)
-    if time.time() - state.get("created", 0) > 600:
-        del _oauth_state[client_id]
-        return JSONResponse({"success": False, "error": "OAuth session expired, please try again"})
-
-    pin_id = state["pin_id"]
-
-    headers = {
-        'Accept': 'application/json',
-        'X-Plex-Product': PLEXCACHE_PRODUCT_NAME,
-        'X-Plex-Version': PLEXCACHE_PRODUCT_VERSION,
-        'X-Plex-Client-Identifier': client_id,
-    }
-
-    try:
-        response = requests.get(
-            f'https://plex.tv/api/v2/pins/{pin_id}',
-            headers=headers,
-            timeout=30
-        )
-        response.raise_for_status()
-        pin_status = response.json()
-
-        auth_token = pin_status.get('authToken')
-        if auth_token:
-            # Clean up state
-            del _oauth_state[client_id]
-            return JSONResponse({
-                "success": True,
-                "complete": True,
-                "token": auth_token
-            })
-
-        return JSONResponse({
-            "success": True,
-            "complete": False
-        })
-
-    except requests.RequestException as e:
-        return JSONResponse({"success": False, "error": str(e)})
-
-
-@router.post("/setup/test-connection")
-def test_plex_connection(
-    plex_url: str = Form(...),
-    plex_token: str = Form(...)
-):
-    """Test Plex connection with provided credentials"""
-    try:
-        from plexapi.server import PlexServer
-        plex = PlexServer(plex_url, plex_token, timeout=10)
-
-        return JSONResponse({
-            "success": True,
-            "server_name": plex.friendlyName,
-            "version": plex.version
-        })
-    except Exception as e:
-        return JSONResponse({
-            "success": False,
-            "error": str(e)
-        })
-
-
-@router.post("/setup/prefetch-users")
-def prefetch_users(
-    plex_url: str = Form(...),
-    plex_token: str = Form(...)
-):
-    """Prefetch Plex users in background to speed up step 4"""
-    settings_service = get_settings_service()
-
-    try:
-        from plexapi.server import PlexServer
-        plex = PlexServer(plex_url, plex_token, timeout=15)
-
-        users = []
-        try:
-            account = plex.myPlexAccount()
-            for user in account.users():
-                users.append({
-                    "title": user.title,
-                    "id": getattr(user, "id", None),
-                    "thumb": getattr(user, "thumb", ""),
-                    "is_home": getattr(user, "home", False),
-                })
-        except Exception as e:
-            import logging
-            logging.warning(f"Could not prefetch users: {e}")
-
-        # Cache the prefetched users
-        settings_service._prefetched_users = users
-
-        return JSONResponse({"success": True, "count": len(users)})
-
-    except Exception as e:
-        return JSONResponse({"success": False, "error": str(e)})
-
-
-@router.post("/setup/prefetch-tokens")
-def prefetch_tokens():
-    """Prefetch user tokens in background while user is on step 4.
-
-    This speeds up the step 4 -> step 5 transition by fetching all user
-    tokens in parallel while the user is selecting which users to enable.
-    """
-    # Get Plex credentials from setup state
-    plex_url = _setup_state.get("PLEX_URL", "")
-    plex_token = _setup_state.get("PLEX_TOKEN", "")
-
-    if not plex_url or not plex_token:
-        return JSONResponse({"success": False, "error": "No Plex credentials in setup state"})
-
-    try:
-        from plexapi.server import PlexServer
-        plex = PlexServer(plex_url, plex_token, timeout=15)
-        machine_id = plex.machineIdentifier
-
-        prefetched_tokens = {}
-        token_count = 0
-
-        try:
-            import logging
-            account = plex.myPlexAccount()
-            for plex_user in account.users():
-                username = plex_user.title
-
-                # Attempt to get user token (may return None due to Plex API changes)
-                try:
-                    token = plex_user.get_token(machine_id)
-                except Exception as e:
-                    logging.debug(f"Could not get token for {username}: {e}")
-                    token = None
-
-                # Get user ID and UUID
-                user_id = getattr(plex_user, "id", None)
-                user_uuid = None
-                thumb = getattr(plex_user, "thumb", "")
-                if thumb and "/users/" in thumb:
-                    try:
-                        user_uuid = thumb.split("/users/")[1].split("/")[0]
-                    except (IndexError, AttributeError):
-                        pass
-
-                is_home = getattr(plex_user, "home", False)
-
-                prefetched_tokens[username] = {
-                    "title": username,
-                    "id": user_id,
-                    "uuid": user_uuid,
-                    "token": token,
-                    "is_local": bool(is_home)
-                }
-                if token:
-                    token_count += 1
-        except Exception as e:
-            import logging
-            logging.warning(f"Could not prefetch tokens: {e}")
-
-        # Store prefetched tokens in setup state
-        update_setup_state({"_prefetched_user_tokens": prefetched_tokens})
-
-        return JSONResponse({"success": True, "count": token_count})
-
-    except Exception as e:
-        return JSONResponse({"success": False, "error": str(e)})
-
-
-@router.post("/setup/discover-servers")
-def discover_servers(plex_token: str = Form(...)):
-    """Discover Plex servers associated with the authenticated account"""
-    settings_service = get_settings_service()
-    settings = settings_service.get_all()
-    client_id = get_or_create_client_id(settings)
-
-    headers = {
-        'Accept': 'application/json',
-        'X-Plex-Token': plex_token,
-        'X-Plex-Product': PLEXCACHE_PRODUCT_NAME,
-        'X-Plex-Version': PLEXCACHE_PRODUCT_VERSION,
-        'X-Plex-Client-Identifier': client_id,
-    }
-
-    try:
-        # Query Plex.tv for user's servers
-        response = requests.get(
-            'https://plex.tv/api/v2/resources',
-            headers=headers,
-            params={'includeHttps': 1, 'includeRelay': 0},
-            timeout=30
-        )
-        response.raise_for_status()
-        resources = response.json()
-
-        servers = []
-        for resource in resources:
-            if resource.get('provides') == 'server':
-                # Get connection URLs
-                connections = resource.get('connections', [])
-
-                # Prefer local connections, then remote
-                local_url = None
-                remote_url = None
-
-                for conn in connections:
-                    uri = conn.get('uri', '')
-                    is_local = conn.get('local', False)
-
-                    if is_local and not local_url:
-                        local_url = uri
-                    elif not is_local and not remote_url:
-                        remote_url = uri
-
-                # Use local if available, otherwise remote
-                best_url = local_url or remote_url
-
-                if best_url:
-                    servers.append({
-                        'name': resource.get('name', 'Unknown'),
-                        'url': best_url,
-                        'local_url': local_url,
-                        'remote_url': remote_url,
-                        'owned': resource.get('owned', False)
-                    })
-
-        return JSONResponse({
-            "success": True,
-            "servers": servers
-        })
-
-    except requests.RequestException as e:
-        return JSONResponse({
-            "success": False,
-            "error": str(e)
-        })
-
-
 @router.get("/setup/import/detect")
 def detect_import_files():
     """Detect available import files in /config/import/"""

@@ -354,27 +354,25 @@ class TestConnectPlex:
     def test_missing_url(self, capsys):
         from core.pinned_cli import _connect_plex
         cm = MagicMock()
-        cm.plex.plex_url = ""
-        cm.plex.plex_token = "tok"
+        cm.plex.silo_url = ""
+        cm.plex.silo_api_key = "tok"
         assert _connect_plex(cm) is None
-        assert "must be configured" in capsys.readouterr().out
+        assert "Enter the base HTTP(S) URL" in capsys.readouterr().out
 
     def test_missing_token(self, capsys):
         from core.pinned_cli import _connect_plex
         cm = MagicMock()
-        cm.plex.plex_url = "http://localhost:32400"
-        cm.plex.plex_token = ""
+        cm.plex.silo_url = "http://localhost:32400"
+        cm.plex.silo_api_key = ""
         assert _connect_plex(cm) is None
 
     def test_connection_error(self, capsys):
         from core.pinned_cli import _connect_plex
         cm = MagicMock()
-        cm.plex.plex_url = "http://localhost:32400"
-        cm.plex.plex_token = "tok"
+        cm.plex.silo_url = "http://localhost:32400"
+        cm.plex.silo_api_key = "tok"
 
-        mock_server_mod = MagicMock()
-        mock_server_mod.PlexServer.side_effect = Exception("Connection refused")
-        with patch.dict("sys.modules", {"plexapi.server": mock_server_mod, "plexapi": MagicMock()}):
+        with patch("core.silo_api.SiloManager", side_effect=ConnectionError("Connection refused")):
             result = _connect_plex(cm)
 
         assert result is None
@@ -383,13 +381,11 @@ class TestConnectPlex:
     def test_success(self):
         from core.pinned_cli import _connect_plex
         cm = MagicMock()
-        cm.plex.plex_url = "http://localhost:32400"
-        cm.plex.plex_token = "tok"
+        cm.plex.silo_url = "http://localhost:32400"
+        cm.plex.silo_api_key = "tok"
 
-        mock_server_mod = MagicMock()
         mock_plex = MagicMock()
-        mock_server_mod.PlexServer.return_value = mock_plex
-        with patch.dict("sys.modules", {"plexapi.server": mock_server_mod, "plexapi": MagicMock()}):
+        with patch("core.silo_api.SiloManager", return_value=mock_plex):
             result = _connect_plex(cm)
 
         assert result is mock_plex

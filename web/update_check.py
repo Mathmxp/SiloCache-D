@@ -1,9 +1,9 @@
-"""Tell the Web UI when a newer PlexCache-D release is out.
+"""Tell the Web UI when a newer SiloCache-D release is out.
 
 The scheduler asks GitHub for the latest release every 12 hours
 (web/services/scheduler_service.py). Pages only read the last answer, so a slow
 or unreachable GitHub never delays a page. The only thing sent is a request
-for the public release list, with "PlexCache-D/<version>" as the user agent.
+for the public release list, with "SiloCache-D/<version>" as the user agent.
 Turned off with the update_check setting (Settings > Notifications).
 
 Lives outside web/services, like web/static_assets.py: base.html reads it
@@ -17,8 +17,8 @@ import threading
 from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 
-REPO_URL = "https://github.com/StudioNirin/PlexCache-D"
-LATEST_RELEASE_API = "https://api.github.com/repos/StudioNirin/PlexCache-D/releases/latest"
+REPO_URL = "https://github.com/Mathmxp/SiloCache-D"
+LATEST_RELEASE_API = "https://api.github.com/repos/Mathmxp/SiloCache-D/releases/latest"
 CHECK_INTERVAL_HOURS = 12
 REQUEST_TIMEOUT = 10
 
@@ -53,7 +53,7 @@ def fetch_latest_release() -> dict:
 
     response = requests.get(LATEST_RELEASE_API, timeout=REQUEST_TIMEOUT, headers={
         "Accept": "application/vnd.github+json",
-        "User-Agent": f"PlexCache-D/{__version__}",
+        "User-Agent": f"SiloCache-D/{__version__}",
     })
     response.raise_for_status()
     return response.json()
@@ -87,7 +87,7 @@ def check_for_update(current_version: Optional[str] = None,
     with _lock:
         _available = newer
     if newer:
-        logging.info(f"PlexCache-D {newer['version']} is available: {newer['url']}")
+        logging.info(f"SiloCache-D {newer['version']} is available: {newer['url']}")
     return dict(newer) if newer else None
 
 

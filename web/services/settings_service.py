@@ -27,7 +27,7 @@ WEB_PLEX_CACHE_FILE = DATA_DIR / "web_plex_cache.json"
 # key the engine reads and the app writes is listed here.
 KNOWN_SETTINGS_KEYS = frozenset({
     # Plex connection and libraries
-    "PLEX_URL", "PLEX_TOKEN", "valid_sections", "path_mappings", "plexcache_client_id",
+    "SILO_URL", "SILO_API_KEY", "PLEX_URL", "PLEX_TOKEN", "valid_sections", "path_mappings", "plexcache_client_id",
     "cache_dir", "plex_db_path",
     # Users
     "users", "users_toggle", "skip_ondeck", "skip_watchlist",
@@ -78,7 +78,7 @@ REDACTED_EXPORT_MARKER = "_redacted_export"
 # What export_settings(include_sensitive=False) blanks, masks or anonymises.
 # Importing such a file keeps the current installation's values for these.
 REDACTED_EXPORT_KEYS = (
-    "PLEX_URL", "PLEX_TOKEN", "plexcache_client_id", "remote_watchlist_rss_url", "webhook_url",
+    "SILO_URL", "SILO_API_KEY", "PLEX_URL", "PLEX_TOKEN", "plexcache_client_id", "remote_watchlist_rss_url", "webhook_url",
     "auth_password_hash", "auth_password_salt", "auth_password_username",
     "auth_admin_plex_id", "auth_admin_username", "api_key", "users", "_cached_users",
     "jellyfin_url", "jellyfin_api_key",
@@ -288,8 +288,8 @@ class SettingsService:
         """Get Plex-related settings"""
         raw = self._load_raw()
         return {
-            "plex_url": raw.get("PLEX_URL", ""),
-            "plex_token": raw.get("PLEX_TOKEN", ""),
+            "plex_url": os.getenv("SILO_URL") or raw.get("SILO_URL", ""),
+            "plex_token": os.getenv("SILO_API_KEY") or raw.get("SILO_API_KEY", ""),
             "valid_sections": raw.get("valid_sections", []),
             "days_to_monitor": raw.get("days_to_monitor", 183),
             "number_episodes": raw.get("number_episodes", 5),
@@ -303,13 +303,13 @@ class SettingsService:
         raw = self._load_raw()
 
         # Check if URL or token changed - if so, invalidate cache
-        old_url = raw.get("PLEX_URL", "")
-        old_token = raw.get("PLEX_TOKEN", "")
+        old_url = raw.get("SILO_URL", "")
+        old_token = raw.get("SILO_API_KEY", "")
         new_url = settings.get("plex_url", old_url)
         new_token = settings.get("plex_token", old_token)
 
-        raw["PLEX_URL"] = new_url
-        raw["PLEX_TOKEN"] = new_token
+        raw["SILO_URL"] = new_url
+        raw["SILO_API_KEY"] = new_token
         if "valid_sections" in settings:
             raw["valid_sections"] = settings["valid_sections"]
         if "days_to_monitor" in settings:
@@ -1042,16 +1042,9 @@ class SettingsService:
             return False
 
         try:
-            import requests
-            # Simple health check
-            url = plex_url.rstrip('/') + '/'
-            response = requests.get(
-                url,
-                headers={"X-Plex-Token": plex_token},
-                timeout=5
-            )
-            return response.status_code == 200
-        except (requests.RequestException, OSError):
+            from core.silo_api import SiloClient
+            return bool(SiloClient(plex_url, plex_token, timeout=5).profiles())
+        except (ConnectionError, ValueError):
             return False
 
     def _is_plex_cache_valid(self) -> bool:
@@ -1111,16 +1104,16 @@ class SettingsService:
 
     @staticmethod
     def _plex_error_hint(error_msg: str) -> str:
-        """A Plex connection error, in words that say what to check"""
+        """A Silo connection error, in words that say what to check"""
         if "Connection refused" in error_msg or "Errno 111" in error_msg:
-            return "Cannot connect to Plex server. Is it running and accessible from Docker?"
+            return "Cannot connect to Silo server. Is it running and accessible from Docker?"
         if "timed out" in error_msg.lower() or "timeout" in error_msg.lower():
-            return "Connection timed out. Try using the local IP (e.g., http://192.168.x.x:32400) instead of .plex.direct URL"
+            return "Connection timed out. Check that the Silo URL is reachable from the container."
         if "Name or service not known" in error_msg or "getaddrinfo failed" in error_msg:
-            return "Cannot resolve hostname. Try using http://YOUR_LOCAL_IP:32400"
+            return "Cannot resolve hostname. Check the Silo server address."
         if "401" in error_msg or "Unauthorized" in error_msg:
-            return "Invalid Plex token. Try re-authenticating."
-        return f"Plex connection error: {error_msg[:100]}"
+            return "Silo rejected the API key."
+        return f"Silo connection error: {error_msg[:100]}"
 
     def get_plex_libraries(self, plex_url: Optional[str] = None, plex_token: Optional[str] = None,
                            force: bool = False) -> List[Dict[str, Any]]:
@@ -1152,30 +1145,15 @@ class SettingsService:
             return []
 
         try:
-            from plexapi.server import PlexServer
-            plex = PlexServer(plex_url, plex_token, timeout=10)
-
-            libraries = []
-            for section in plex.library.sections():
-                # Get library locations (paths) for path mapping generation
-                locations = []
-                try:
-                    locations = list(section.locations) if hasattr(section, 'locations') else []
-                except (AttributeError, TypeError):
-                    pass
-
-                libraries.append({
-                    "id": int(section.key),
-                    "title": section.title,
-                    "type": section.type,  # 'movie', 'show', 'artist', 'photo'
-                    "type_label": {
-                        "movie": "Movies",
-                        "show": "TV Shows",
-                        "artist": "Music",
-                        "photo": "Photos"
-                    }.get(section.type, section.type.title()),
-                    "locations": locations  # Plex paths for this library
-                })
+            from core.silo_api import SiloClient
+            sections = SiloClient(plex_url, plex_token, timeout=10).libraries()
+            libraries = [{
+                "id": section.key,
+                "title": section.title,
+                "type": section.type,
+                "type_label": {"movie": "Movies", "show": "TV Shows", "mixed": "Movies and TV"}[section.type],
+                "locations": section.locations,
+            } for section in sections.values()]
 
             with self._cache_lock:
                 self._plex_libraries_cache = sorted(libraries, key=lambda x: x["id"])
@@ -1194,158 +1172,19 @@ class SettingsService:
                     return self._plex_libraries_cache
             return []
 
-    def get_plex_users(self, plex_url: Optional[str] = None, plex_token: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Fetch users from Plex server (cached, including main account)
-
-        Args:
-            plex_url: Optional Plex URL (uses saved settings if not provided)
-            plex_token: Optional Plex token (uses saved settings if not provided)
-        """
-        # Check for prefetched users from setup wizard (background fetch)
-        if hasattr(self, '_prefetched_users') and self._prefetched_users:
-            prefetched = self._prefetched_users
-            self._prefetched_users = None  # Clear after use
-
-            # Convert prefetched format to expected format and cache
-            users = []
-            # Add main account first - use provided credentials or saved settings
-            if plex_url is None or plex_token is None:
-                settings = self.get_plex_settings()
-                plex_url = plex_url or settings.get("plex_url", "")
-                plex_token = plex_token or settings.get("plex_token", "")
-            if plex_url and plex_token:
-                try:
-                    from plexapi.server import PlexServer
-                    plex = PlexServer(plex_url, plex_token, timeout=10)
-                    account = plex.myPlexAccount()
-                    users.append({
-                        "username": account.username,
-                        "title": account.title or account.username,
-                        "is_admin": True,
-                        "is_home": True
-                    })
-                except AttributeError:
-                    pass
-
-            # Add prefetched users (all users from account.users() have server access)
-            for u in prefetched:
-                users.append({
-                    "username": u.get('title', ''),
-                    "title": u.get('title', ''),
-                    "is_admin": False,
-                    "is_home": u.get('is_home', False)
-                })
-
-            with self._cache_lock:
-                self._plex_users_cache = users
-                self._plex_cache_time = datetime.now()
-            return users
-
-        with self._cache_lock:
-            # Return cached data if valid AND not empty (only when using saved credentials)
-            if plex_url is None and plex_token is None:
-                if self._is_plex_cache_valid() and self._plex_users_cache:
-                    return self._plex_users_cache
-
-        # Use provided credentials or fall back to saved settings
-        if plex_url is None or plex_token is None:
-            settings = self.get_plex_settings()
-            plex_url = plex_url or settings.get("plex_url", "")
-            plex_token = plex_token or settings.get("plex_token", "")
-
-        if not plex_url or not plex_token:
-            self._last_plex_error = "Missing Plex URL or token"
+    def get_plex_users(self, plex_url=None, plex_token=None):
+        """Return profiles accessible to the Silo API key."""
+        from core.silo_api import SiloClient
+        settings = self.get_plex_settings()
+        url = plex_url or settings["plex_url"]
+        key = plex_token or settings["plex_token"]
+        if not url or not key:
             return []
-
-        try:
-            import logging
-            from plexapi.server import PlexServer
-
-            from core.plex_api import _retry_plextv_call
-            plex = PlexServer(plex_url, plex_token, timeout=10)
-
-            users = []
-            account_error = None
-            shared_users_error = None
-
-            # myPlexAccount() and users() are plex.tv round trips, so a transient
-            # timeout would otherwise drop the admin from this list for a whole
-            # refresh cycle. The blocks retry independently: a failure fetching
-            # the account has been seen while the very next call succeeded, so
-            # sharing one result would cost the shared users too.
-            #
-            # One retry rather than the usual three. This runs on the
-            # /settings/plex/users request path, not just the hourly refresh, so
-            # attempts are paid in page latency when plex.tv is down — and the
-            # cost of giving up is a stale user list, not a skipped array
-            # restore. One retry still covers the single blip seen in the logs.
-            PLEXTV_UI_ATTEMPTS = 2
-
-            # Add main account first
-            try:
-                account = _retry_plextv_call(
-                    lambda: plex.myPlexAccount(), label="settings main account",
-                    max_attempts=PLEXTV_UI_ATTEMPTS)
-                users.append({
-                    "username": account.username,
-                    "title": account.title or account.username,
-                    "is_admin": True,
-                    "is_home": True
-                })
-                logging.info(f"Fetched main account: {account.username}")
-            except Exception as e:
-                account_error = str(e)
-                logging.warning(f"Could not get main account: {e}")
-
-            # Add shared users (all users from account.users() have server access)
-            try:
-                account = _retry_plextv_call(
-                    lambda: plex.myPlexAccount(), label="settings shared users",
-                    max_attempts=PLEXTV_UI_ATTEMPTS)
-                shared_count = 0
-                for user in _retry_plextv_call(
-                        lambda: account.users(), label="settings user list",
-                        max_attempts=PLEXTV_UI_ATTEMPTS):
-                    is_home = getattr(user, "home", False)
-                    users.append({
-                        "username": user.title,
-                        "title": user.title,
-                        "is_admin": False,
-                        "is_home": bool(is_home)
-                    })
-                    shared_count += 1
-                logging.info(f"Fetched {shared_count} shared users")
-            except Exception as e:
-                shared_users_error = str(e)
-                logging.warning(f"Could not get shared users: {e}")
-
-            # Set error if we got no users
-            if not users:
-                if account_error:
-                    self._last_plex_error = f"Could not get account info: {account_error[:100]}"
-                elif shared_users_error:
-                    self._last_plex_error = f"Could not get shared users: {shared_users_error[:100]}"
-                else:
-                    self._last_plex_error = "No users found (connection OK but no account data returned)"
-            else:
-                self._last_plex_error = None  # Clear error on success
-
-            with self._cache_lock:
-                self._plex_users_cache = users
-                self._plex_cache_time = datetime.now()
-                self._save_plex_cache_to_file()
-            return self._plex_users_cache
-        except Exception as e:
-            import logging
-            self._last_plex_error = self._plex_error_hint(str(e))
-
-            logging.warning(f"Failed to fetch Plex users: {e}")
-
-            # Return file cache if available
-            with self._cache_lock:
-                if self._plex_users_cache:
-                    return self._plex_users_cache
-            return []
+        return [
+            {"id": profile["id"], "title": profile["name"],
+             "is_local": True, "is_admin": profile["is_primary"]}
+            for profile in SiloClient(url, key).profiles() if not profile.get("has_pin")
+        ]
 
     def get_last_plex_error(self) -> Optional[str]:
         """Get the last Plex connection error message"""
@@ -1368,141 +1207,30 @@ class SettingsService:
         }
 
     def sync_users_from_plex(self) -> Dict[str, Any]:
-        """Sync users from Plex API, preserving skip preferences.
-
-        Returns:
-            Dict with: success, users, added_count, removed_count, error
-        """
-        settings = self.get_plex_settings()
-        plex_url = settings.get("plex_url", "")
-        plex_token = settings.get("plex_token", "")
-
-        if not plex_url or not plex_token:
-            return {"success": False, "error": "Missing Plex URL or token. Configure in Plex settings first."}
-
+        """Sync Silo profiles, preserving the existing per-profile settings."""
         try:
-            from plexapi.server import PlexServer
-
-            plex = PlexServer(plex_url, plex_token, timeout=15)
-            account = plex.myPlexAccount()
-            machine_id = plex.machineIdentifier
-
+            profiles = self.get_plex_users()
+            if not profiles:
+                return {"success": False, "error": "No accessible Silo profiles found"}
             raw = self._load_raw()
-            existing_users = {u.get("title"): u for u in raw.get("users", [])}
-            existing_skip_ondeck = set(raw.get("skip_ondeck", []))
-            existing_skip_watchlist = set(raw.get("skip_watchlist", []))
-
-            new_users = []
-            added_count = 0
-
-            # Add main account (admin)
-            admin_name = account.title or account.username
-            admin_existing = existing_users.get(admin_name, {})
-            admin_entry = {
-                "title": admin_name,
-                "id": getattr(account, "id", None),
-                "uuid": getattr(account, "uuid", None),
-                "token": plex_token,
-                "is_local": True,
-                "is_admin": True,
-                "skip_ondeck": admin_existing.get("skip_ondeck", False),
-                "skip_watchlist": admin_existing.get("skip_watchlist", False)
-            }
-            # Preserve per-user monitoring overrides across sync
-            if "days_to_monitor" in admin_existing:
-                admin_entry["days_to_monitor"] = admin_existing["days_to_monitor"]
-            if "watchlist_retention_days" in admin_existing:
-                admin_entry["watchlist_retention_days"] = admin_existing["watchlist_retention_days"]
-            new_users.append(admin_entry)
-            if admin_name not in existing_users:
-                added_count += 1
-
-            # Add shared users (all users from account.users() have server access)
-            for user in account.users():
-                name = user.title
-                try:
-                    token = user.get_token(machine_id)
-                except Exception:
-                    token = None
-
-                # Preserve existing cached token when API returns None (Plex security change)
-                if token is None:
-                    existing = existing_users.get(name, {})
-                    token = existing.get("token")
-
-                # Extract user ID and UUID
-                user_id = getattr(user, "id", None)
-                user_uuid = None
-                thumb = getattr(user, "thumb", "")
-                if thumb and "/users/" in thumb:
-                    try:
-                        user_uuid = thumb.split("/users/")[1].split("/")[0]
-                    except (IndexError, AttributeError):
-                        pass
-
-                is_home = getattr(user, "home", False)
-                is_local = bool(is_home)
-
-                # Preserve existing preferences - check both by name and by username in skip lists
-                existing = existing_users.get(name, {})
-                skip_ondeck = existing.get("skip_ondeck", name in existing_skip_ondeck)
-                # All users can have watchlist disabled (local via API, remote via RSS filtering)
-                skip_watchlist = existing.get("skip_watchlist", name in existing_skip_watchlist)
-
-                if name not in existing_users:
-                    added_count += 1
-
-                user_entry = {
-                    "title": name,
-                    "id": user_id,
-                    "uuid": user_uuid,
-                    "token": token,
-                    "is_local": is_local,
-                    "is_admin": False,
-                    "skip_ondeck": skip_ondeck,
-                    "skip_watchlist": skip_watchlist
-                }
-                # Preserve per-user monitoring overrides across sync
-                if "days_to_monitor" in existing:
-                    user_entry["days_to_monitor"] = existing["days_to_monitor"]
-                if "watchlist_retention_days" in existing:
-                    user_entry["watchlist_retention_days"] = existing["watchlist_retention_days"]
-                new_users.append(user_entry)
-
-            # Detect removed users
-            current_names = {u["title"] for u in new_users}
-            removed_count = len(set(existing_users.keys()) - current_names)
-
-            # Save updated users and rebuild skip lists
-            raw["users"] = new_users
-            raw["skip_ondeck"] = [u["title"] for u in new_users if u.get("skip_ondeck")]
-            # All users can have watchlist disabled (local via API, remote via RSS filtering)
-            raw["skip_watchlist"] = [u["title"] for u in new_users if u.get("skip_watchlist")]
-            self._save_raw(raw)
-
-            # Clear error on success
-            self._last_plex_error = None
-
-            return {
-                "success": True,
-                "users": new_users,
-                "added_count": added_count,
-                "removed_count": removed_count
-            }
-
-        except Exception as e:
-            error_msg = str(e)
-            if "Connection refused" in error_msg or "Errno 111" in error_msg:
-                error = "Cannot connect to Plex server. Is it running?"
-            elif "timed out" in error_msg.lower() or "timeout" in error_msg.lower():
-                error = "Connection timed out. Check your Plex URL."
-            elif "401" in error_msg or "Unauthorized" in error_msg:
-                error = "Invalid Plex token. Try re-authenticating."
-            else:
-                error = f"Plex error: {error_msg[:100]}"
-
-            self._last_plex_error = error
-            return {"success": False, "error": error}
+            existing = {str(user.get("id")): user for user in raw.get("users", [])}
+            users = []
+            for profile in profiles:
+                old = existing.get(str(profile["id"]), {})
+                user = {**old, **profile}
+                user.pop("token", None)
+                user.setdefault("skip_ondeck", not profile["is_admin"])
+                user.setdefault("skip_watchlist", not profile["is_admin"])
+                users.append(user)
+            raw["users"] = users
+            if not self._save_raw(raw):
+                return {"success": False, "error": "Could not save Silo profiles"}
+            current = {str(user["id"]) for user in users}
+            return {"success": True, "users": users,
+                    "added_count": len(current - existing.keys()),
+                    "removed_count": len(existing.keys() - current)}
+        except (OSError, ValueError, KeyError) as exc:
+            return {"success": False, "error": str(exc)}
 
     def save_user_settings(self, users: List[Dict[str, Any]], users_toggle: bool,
                            remote_watchlist_toggle: bool = False,
@@ -1679,12 +1407,12 @@ class SettingsService:
 
         if not include_sensitive:
             # Remove main Plex token and Jellyfin API key
-            for key in ("PLEX_TOKEN", "jellyfin_api_key"):
+            for key in ("SILO_API_KEY", "PLEX_TOKEN", "jellyfin_api_key"):
                 if key in settings:
                     settings[key] = ""
 
             # Redact Plex/Jellyfin URL (preserve structure, hide IP/machine ID)
-            for key in ("PLEX_URL", "jellyfin_url"):
+            for key in ("SILO_URL", "PLEX_URL", "jellyfin_url"):
                 if key in settings and settings[key]:
                     url = settings[key]
                     # Preserve protocol and port, redact the host
@@ -1784,10 +1512,10 @@ class SettingsService:
 
         # Check for required Plex settings (warn if missing). A redacted file
         # never has them; the import keeps the current ones instead.
-        if not redacted and not settings_data.get("PLEX_URL"):
-            warnings.append("Missing PLEX_URL - will need to configure Plex connection")
-        if not redacted and not settings_data.get("PLEX_TOKEN"):
-            warnings.append("Missing PLEX_TOKEN - will need to re-authenticate with Plex")
+        if not redacted and not settings_data.get("SILO_URL"):
+            warnings.append("Missing SILO_URL - configure the Silo connection")
+        if not redacted and not settings_data.get("SILO_API_KEY"):
+            warnings.append("Missing SILO_API_KEY - configure a Silo API key")
 
         # Check path mappings structure
         path_mappings = settings_data.get("path_mappings", [])

@@ -1,17 +1,17 @@
-# PlexCache-D Unraid Setup Guide
+# SiloCache-D Unraid Setup Guide
 
-This guide covers installing and configuring PlexCache-D on Unraid.
+This guide covers installing and configuring SiloCache-D on Unraid.
 
-> **IMPORTANT:** If you're currently running the CLI version of PlexCache via User Scripts or cron, **disable those scheduled runs first** to avoid conflicts. Running both the Docker scheduler and CLI scripts simultaneously can cause race conditions and duplicate file operations.
+> **IMPORTANT:** If you're currently running the CLI version of SiloCache via User Scripts or cron, **disable those scheduled runs first** to avoid conflicts. Running both the Docker scheduler and CLI scripts simultaneously can cause race conditions and duplicate file operations.
 
 ## Overview
 
-PlexCache-D automatically caches your frequently-accessed Plex media (OnDeck and Watchlist items) to your cache drive. This reduces array spinups and improves playback performance by keeping actively-watched content on fast storage.
+SiloCache-D automatically caches your frequently-accessed Silo media (OnDeck and Watchlist items) to your cache drive. This reduces array spinups and improves playback performance by keeping actively-watched content on fast storage.
 
 ## Prerequisites
 
 - Unraid 6.9 or later
-- Plex Media Server running (accessible from Docker)
+- Silo Media Server running (accessible from Docker)
 - Cache drive configured
 - Docker service enabled
 
@@ -20,23 +20,23 @@ PlexCache-D automatically caches your frequently-accessed Plex media (OnDeck and
 ### Option 1: Community Apps (Recommended)
 
 1. Open the **Apps** tab in Unraid
-2. Search for "PlexCache-D"
+2. Search for "SiloCache-D"
 3. Click **Install**
 4. Configure the paths (see below)
 5. Click **Apply**
 
 ### Option 2: Docker Template (Quick Install)
 
-1. Download [plexcache-d.xml](https://raw.githubusercontent.com/StudioNirin/PlexCache-D/main/templates/plexcache-d.xml)
+1. Download [silocache-d.xml](https://raw.githubusercontent.com/Mathmxp/SiloCache-D/main/templates/silocache-d.xml)
 2. Place it in `/boot/config/plugins/dockerMan/templates-user/` on your Unraid server
-3. Go to **Docker** → **Add Container** → Select "Plexcache-D" from the template dropdown
+3. Go to **Docker** → **Add Container** → Select "SiloCache-D" from the template dropdown
 4. Adjust paths for your setup and click **Apply**
 
 ### Option 3: Manual Docker Installation
 
 1. Go to **Docker** tab → **Add Container**
 2. Set the following:
-   - **Repository**: `ghcr.io/studionirin/plexcache-d`
+   - **Repository**: `ghcr.io/mathmxp/silocache-d`
    - **Network Type**: Bridge
    - **WebUI**: `http://[IP]:[PORT:5757]`
 
@@ -49,14 +49,14 @@ PlexCache-D automatically caches your frequently-accessed Plex media (OnDeck and
 
 | Container Path | Host Path | Mode | Description |
 |---------------|-----------|------|-------------|
-| `/config` | `/mnt/user/appdata/plexcache` | rw | Config, data, logs, exclude file |
+| `/config` | `/mnt/user/appdata/silocache-d` | rw | Config, data, logs, exclude file |
 | `/mnt/cache` | `/mnt/cache` | rw | Your cache drive (destination for cached files) |
 | `/mnt/user0` | `/mnt/user0` | rw | Array-only view (for .plexcached backups) |
 | `/mnt/user` | `/mnt/user` | rw | Merged share (source for caching operations) |
 
 **Important**:
-- All media paths (`/mnt/cache`, `/mnt/user0`, `/mnt/user`) must be **read-write** for PlexCache-D to move files between cache and array
-- These paths **must match exactly** between container and host for Plex path resolution to work correctly
+- All media paths (`/mnt/cache`, `/mnt/user0`, `/mnt/user`) must be **read-write** for SiloCache-D to move files between cache and array
+- These paths **must match exactly** between container and host for Silo path resolution to work correctly
 
 ### Docker Path Translation (Host Cache Path)
 
@@ -66,12 +66,12 @@ PlexCache-D automatically caches your frequently-accessed Plex media (OnDeck and
 
 **Example Path Mapping:**
 
-| Plex Path | Cache Path | Array Path | Host Cache Path |
+| Silo Path | Cache Path | Array Path | Host Cache Path |
 |-----------|------------|------------|-----------------|
 | `/data/media/movies` | `/mnt/cache/media/movies` | `/mnt/user0/media/movies` | `/mnt/cache_downloads/media/movies` |
 | `/data/media/tv` | `/mnt/cache/media/tv` | `/mnt/user0/media/tv` | `/mnt/cache_downloads/media/tv` |
 
-- **Plex Path**: The path Plex reports for your media (check Plex library settings)
+- **Silo Path**: The path Silo reports for your media (check Silo library settings)
 - **Cache Path**: Where the file lives on your cache drive (inside the container)
 - **Array Path**: Where the `.plexcached` backup lives on the array (inside the container)
 - **Host Cache Path**: The actual host path for the mover exclude file (only needed if different from Cache Path)
@@ -95,19 +95,13 @@ To enable native Unraid notifications from the Docker container, add these optio
 | `PGID` | 100 | Group ID (100 = users) |
 | `TZ` | America/Los_Angeles | Your timezone |
 | `LOG_LEVEL` | INFO | Logging level (DEBUG, INFO, WARNING, ERROR) |
-| `JELLYFIN_URL` | *(empty)* | Optional. A Jellyfin 10.9+ server to use alongside Plex, e.g. `http://192.168.1.10:8096` |
-| `JELLYFIN_API_KEY` | *(empty)* | Optional. Create one in Jellyfin under Dashboard → API Keys |
-| `JELLYFIN_PATH_MAPPINGS` | *(empty)* | Needed for Jellyfin. JSON object mapping each Jellyfin folder to the Plex path of the same folder, e.g. `{"/media/movies": "/data/movies"}`. Map a folder to itself if both servers see the same path |
-| `JELLYFIN_SKIP_USERS` | *(empty)* | Optional. Comma-separated Jellyfin users to leave out |
-| `JELLYFIN_FAVORITES_TOGGLE` | *(empty)* | Optional. `true` caches unplayed Jellyfin favorites like a watchlist (needs the watchlist on) |
 
-The Jellyfin variables are under **Show more settings** in the Community Apps template. Jellyfin runs alongside Plex, which is still required; see the [Jellyfin section of the README](https://github.com/StudioNirin/PlexCache-D#jellyfin-optional) for how it works.
 
 ### Port Configuration
 
 | Port | Default | Description |
 |------|---------|-------------|
-| Web UI | 5757 | PlexCache-D web interface |
+| Web UI | 5757 | SiloCache-D web interface |
 
 ## First Run Setup
 
@@ -116,11 +110,10 @@ The Jellyfin variables are under **Show more settings** in the Community Apps te
 3. Follow the 6-step wizard:
 
 ### Step 1: Welcome
-Introduction to PlexCache-D features.
+Introduction to SiloCache-D features.
 
-### Step 2: Plex Connection
-- Click **Sign in with Plex** for OAuth (recommended) - automatically discovers your server
-- Or manually enter Plex URL and token
+### Step 2: Silo Connection
+- Enter the base Silo URL and a dedicated administrator API key.
 - Test connection before proceeding
 
 ### Step 3: Libraries & Paths
@@ -133,7 +126,7 @@ Introduction to PlexCache-D features.
 - Enable **Monitor Other Users** to cache shared users' content
 - Use **Select All** to quickly select all users
 - Configure skip options per user (Skip OnDeck, Skip Watchlist)
-- Remote users need RSS URL for watchlist support (see info box)
+- The primary profile is included. Additional profiles must belong to the same Silo account.
 
 ### Step 5: Behavior
 - Number of episodes to cache from OnDeck
@@ -147,7 +140,7 @@ Review your configuration and click **Complete Setup**.
 
 ## Mover Integration
 
-PlexCache-D writes a list of the files it has cached so the mover leaves them on the cache. Unraid's built-in mover does not read this list. Only the **Mover Tuning** plugin does. Without it, the next mover run moves cached files back to the array of any share whose files the mover sends to the array.
+SiloCache-D writes a list of the files it has cached so the mover leaves them on the cache. Unraid's built-in mover does not read this list. Only the **Mover Tuning** plugin does. Without it, the next mover run moves cached files back to the array of any share whose files the mover sends to the array.
 
 ### Using the Mover Tuning Plugin
 
@@ -155,7 +148,7 @@ PlexCache-D writes a list of the files it has cached so the mover leaves them on
 2. Go to **Settings** → **Scheduler** and open the **Mover Tuning** tab
 3. Turn on the option to ignore files listed in a text file, and set its file path to:
    ```
-   /mnt/user/appdata/plexcache/unraid_mover_exclusions.txt
+   /mnt/user/appdata/silocache-d/unraid_mover_exclusions.txt
    ```
    Use your own appdata path if you changed the template's Config path.
 4. Click **Apply**
@@ -171,18 +164,18 @@ From Unraid 7.2.1 the plugin runs separately from the built-in mover, and the bu
 ### How It Works
 
 ```
-PlexCache-D writes: /config/unraid_mover_exclusions.txt
+SiloCache-D writes: /config/unraid_mover_exclusions.txt
     ↓ (mapped to host)
-Host path: /mnt/user/appdata/plexcache/unraid_mover_exclusions.txt
+Host path: /mnt/user/appdata/silocache-d/unraid_mover_exclusions.txt
     ↓ (Mover Tuning reads)
 Mover skips listed files
 ```
 
-`unraid_mover_exclusions.txt` holds PlexCache-D's list (`plexcache_cached_files.txt`) below the line `### Plexcache exclusions below this line`. Lines you add above that line are kept, so you can exclude other files there too.
+`unraid_mover_exclusions.txt` holds SiloCache-D's list (`plexcache_cached_files.txt`) below the line `### Plexcache exclusions below this line`. Lines you add above that line are kept, so you can exclude other files there too.
 
 ## Scheduling
 
-PlexCache-D includes a built-in scheduler. Configure it via the Web UI:
+SiloCache-D includes a built-in scheduler. Configure it via the Web UI:
 
 1. Go to **Settings** → **Schedule**
 2. Enable the scheduler
@@ -206,7 +199,7 @@ Configure cache behavior via **Settings** → **Cache**:
 
 ## Notifications
 
-PlexCache-D supports multiple notification methods. Configure via **Settings** → **Notifications**.
+SiloCache-D supports multiple notification methods. Configure via **Settings** → **Notifications**.
 
 ### Notification Types
 
@@ -227,7 +220,7 @@ You can select multiple levels for fine-grained control:
 | **Errors** | Notify when errors occur |
 | **Warnings** | Notify when warnings occur |
 
-**Recommended:** Use **Activity** to only get notified when PlexCache-D actually does something.
+**Recommended:** Use **Activity** to only get notified when SiloCache-D actually does something.
 
 ### Webhook Setup (Discord/Slack)
 
@@ -245,7 +238,7 @@ By default, Docker containers cannot access Unraid's notification system. To ena
 3. In **Settings** → **Notifications**, select **Both** or **Unraid**
 4. Select your notification levels
 
-If the mounts are not configured, PlexCache-D will gracefully fall back to webhook-only notifications.
+If the mounts are not configured, SiloCache-D will gracefully fall back to webhook-only notifications.
 
 ## Manual Operations
 
@@ -255,18 +248,18 @@ Click the **Run Now** button in the Web UI to trigger an immediate cache operati
 ### CLI Access
 ```bash
 # Dry run (preview without moving files)
-docker exec plexcache-d python3 plexcache.py --dry-run
+docker exec silocache-d python3 silocache.py --dry-run
 
 # Verbose output
-docker exec plexcache-d python3 plexcache.py --verbose
+docker exec silocache-d python3 silocache.py --verbose
 
 # Show cache priorities
-docker exec plexcache-d python3 plexcache.py --show-priorities
+docker exec silocache-d python3 silocache.py --show-priorities
 ```
 
 ## Web UI Features
 
-- **Dashboard**: Status overview, recent activity, Plex connection status
+- **Dashboard**: Status overview, recent activity, Silo connection status
 - **Cached Files**: Browse all cached files with filters and search
 - **Storage**: Drive analytics and cache breakdown
 - **Maintenance**: Health audit and one-click fixes
@@ -277,19 +270,19 @@ docker exec plexcache-d python3 plexcache.py --show-priorities
 
 ### Container Won't Start
 
-1. Check Docker logs: `docker logs plexcache-d`
+1. Check Docker logs: `docker logs silocache-d`
 2. Verify all paths exist on the host
 3. Ensure PUID/PGID have proper permissions
 
-### Plex Connection Failed
+### Silo Connection Failed
 
-1. Verify Plex URL is accessible from the container
-2. Check the Plex token is valid
-3. Ensure Plex is running and network allows connection
+1. Verify Silo URL is accessible from the container
+2. Check the Silo API key is valid
+3. Ensure Silo is running and network allows connection
 
 ### Files Not Being Cached
 
-1. Verify library paths in Plex match the container mounts
+1. Verify library paths in Silo match the container mounts
 2. Check that the cache drive has space
 3. Review logs in Web UI for errors
 
@@ -297,7 +290,7 @@ docker exec plexcache-d python3 plexcache.py --show-priorities
 
 1. Confirm Mover Tuning is installed and its file list path is set (see [Mover Integration](#mover-integration))
 2. On Unraid 7.2.1 or later, confirm the built-in **Mover schedule** is Disabled
-3. Check the exclude file exists: `/mnt/user/appdata/plexcache/unraid_mover_exclusions.txt`
+3. Check the exclude file exists: `/mnt/user/appdata/silocache-d/unraid_mover_exclusions.txt`
 4. Verify the file contains your cached media paths
 5. Files the mover already moved back are left next to their `.plexcached` backups. **Maintenance** lists those backups as redundant so you can remove them, and the next run caches the files again.
 
@@ -313,37 +306,37 @@ If you see "Path /mnt/user/... is not writable", check your Docker container con
 
 ### "File not found" Warnings
 
-- This usually means Plex has stale metadata for a renamed/upgraded file
-- Trigger a Plex library refresh/scan for the affected library
-- The warning is harmless - PlexCache skips files that don't exist
+- This usually means Silo has stale metadata for a renamed/upgraded file
+- Trigger a Silo library refresh/scan for the affected library
+- The warning is harmless - SiloCache skips files that don't exist
 
 ## Migrating from CLI/User Scripts
 
-If you were running PlexCache-D via User Scripts or the CLI version:
+If you were running SiloCache-D via User Scripts or the CLI version:
 
 ### Option A: Import Folder (Recommended)
 
 1. Copy your CLI files to the import folder:
    ```bash
-   mkdir -p /mnt/user/appdata/plexcache/import
-   cp /path/to/plexcache_settings.json /mnt/user/appdata/plexcache/import/
-   cp /path/to/plexcache_cached_files.txt /mnt/user/appdata/plexcache/import/
-   cp -r /path/to/data /mnt/user/appdata/plexcache/import/
+   mkdir -p /mnt/user/appdata/silocache-d/import
+   cp /path/to/plexcache_settings.json /mnt/user/appdata/silocache-d/import/
+   cp /path/to/plexcache_cached_files.txt /mnt/user/appdata/silocache-d/import/
+   cp -r /path/to/data /mnt/user/appdata/silocache-d/import/
    ```
 
 2. Start the container and access the Web UI
 
 3. Go to **Settings** → **Import** - the wizard will detect your import files and offer to migrate them automatically
 
-4. Verify your Plex connection (URL may differ in Docker)
+4. Verify your Silo connection (URL may differ in Docker)
 
 ### Option B: Direct Copy
 
 1. **Copy existing config directly**:
    ```bash
-   mkdir -p /mnt/user/appdata/plexcache/data
-   cp /path/to/plexcache_settings.json /mnt/user/appdata/plexcache/
-   cp -r /path/to/data/* /mnt/user/appdata/plexcache/data/
+   mkdir -p /mnt/user/appdata/silocache-d/data
+   cp /path/to/plexcache_settings.json /mnt/user/appdata/silocache-d/
+   cp -r /path/to/data/* /mnt/user/appdata/silocache-d/data/
    ```
 
 2. **Install Docker container** (see Installation above)
@@ -354,10 +347,10 @@ If you were running PlexCache-D via User Scripts or the CLI version:
 
 ## Files and Directories
 
-After installation, your `/mnt/user/appdata/plexcache` folder will contain:
+After installation, your `/mnt/user/appdata/silocache-d` folder will contain:
 
 ```
-/mnt/user/appdata/plexcache/
+/mnt/user/appdata/silocache-d/
 ├── plexcache_settings.json              # Configuration
 ├── plexcache_cached_files.txt            # Cached files list
 ├── unraid_mover_exclusions.txt           # Mover Tuning reads this
@@ -373,12 +366,12 @@ After installation, your `/mnt/user/appdata/plexcache` folder will contain:
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/StudioNirin/PlexCache-D/issues)
-- **Documentation**: [GitHub Repository](https://github.com/StudioNirin/PlexCache-D)
+- **Issues**: [GitHub Issues](https://github.com/Mathmxp/SiloCache-D/issues)
+- **Documentation**: [GitHub Repository](https://github.com/Mathmxp/SiloCache-D)
 
 ## Version Info
 
 To check the running version:
 ```bash
-docker exec plexcache-d python3 -c "from core import __version__; print(__version__)"
+docker exec silocache-d python3 -c "from core import __version__; print(__version__)"
 ```

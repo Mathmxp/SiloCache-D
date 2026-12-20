@@ -215,7 +215,7 @@ class OperationRunner:
 
     @staticmethod
     def _is_plexcache_cli_process(pid: int) -> bool:
-        """Return True if PID points to a running ``plexcache.py`` CLI process.
+        """Return True if PID points to a running ``silocache.py`` CLI process.
 
         Reads ``/proc/{pid}/cmdline`` (NUL-separated) and looks for a
         ``plexcache.py`` invocation that is *not* the web server itself. This
@@ -227,7 +227,7 @@ class OperationRunner:
                 cmdline = f.read().replace(b'\x00', b' ').decode('utf-8', 'replace')
         except (IOError, OSError):
             return False
-        if 'plexcache.py' not in cmdline:
+        if not any(script in cmdline for script in ('silocache.py', 'plexcache.py')):
             return False
         if '--web' in cmdline:
             return False

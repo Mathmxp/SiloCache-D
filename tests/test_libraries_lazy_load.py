@@ -55,7 +55,7 @@ class _Section:
 
 def _plex_up():
     server = MagicMock()
-    server.library.sections.return_value = [_Section(lib) for lib in LIBS]
+    server.libraries.return_value = {lib["id"]: _Section(lib) for lib in LIBS}
     return MagicMock(return_value=server)
 
 
@@ -70,7 +70,7 @@ def make_service(tmp_path):
 
     def make(configured=True, cache_file=None):
         settings_file = tmp_path / "plexcache_settings.json"
-        settings = {"PLEX_URL": "http://plex:32400", "PLEX_TOKEN": "t"} if configured else {}
+        settings = {"SILO_URL": "http://silo.local", "SILO_API_KEY": "t"} if configured else {}
         settings_file.write_text(json.dumps(settings), encoding="utf-8")
         if cache_file is not None:
             (tmp_path / "web_plex_cache.json").write_text(json.dumps(cache_file), encoding="utf-8")
@@ -97,7 +97,7 @@ def _hours_ago(h):
 def test_a_failed_fetch_is_remembered_for_a_minute(make_service):
     svc = make_service()
     down = _plex_down()
-    with patch("plexapi.server.PlexServer", down):
+    with patch("core.silo_api.SiloClient", down):
         assert svc.get_plex_libraries() == []
         assert svc.get_plex_libraries() == []  # no second wait
         assert down.call_count == 1
@@ -108,19 +108,19 @@ def test_a_failed_fetch_is_remembered_for_a_minute(make_service):
 
 def test_the_last_list_is_shown_as_not_current_when_plex_is_down(make_service):
     svc = make_service(cache_file={"cache_time": _hours_ago(2), "libraries_time": _hours_ago(2), "libraries": LIBS})
-    with patch("plexapi.server.PlexServer", _plex_down()):
+    with patch("core.silo_api.SiloClient", _plex_down()):
         status = svc.get_plex_libraries_status()
     assert status["libraries"] == LIBS  # kept across a restart although older than an hour
     assert status["stale"] is True
     assert 7100 < (datetime.now() - status["fetched_at"]).total_seconds() < 7300
-    assert "Cannot connect to Plex server" in status["error"]
+    assert "Cannot connect to Silo server" in status["error"]
 
 
 def test_a_successful_fetch_is_current_again(make_service):
     svc = make_service()
-    with patch("plexapi.server.PlexServer", _plex_down()):
+    with patch("core.silo_api.SiloClient", _plex_down()):
         assert svc.get_plex_libraries_status()["stale"] is True
-    with patch("plexapi.server.PlexServer", _plex_up()):
+    with patch("core.silo_api.SiloClient", _plex_up()):
         status = svc.get_plex_libraries_status(retry=True)  # Retry skips the minute's wait
     assert status["stale"] is False and status["error"] is None
     assert [lib["title"] for lib in status["libraries"]] == ["Movies", "TV Shows"]
@@ -130,9 +130,9 @@ def test_the_hourly_refresh_keeps_the_list_when_plex_is_down(make_service):
     """refresh_plex_cache invalidated first, so Plex being down at that moment
     threw the last good list away."""
     svc = make_service()
-    with patch("plexapi.server.PlexServer", _plex_up()):
+    with patch("core.silo_api.SiloClient", _plex_up()):
         svc.get_plex_libraries()
-    with patch("plexapi.server.PlexServer", _plex_down()):
+    with patch("core.silo_api.SiloClient", _plex_down()):
         svc.refresh_plex_cache()
         assert len(svc.get_plex_libraries()) == 2
 
@@ -179,7 +179,7 @@ def client_for():
 def test_page_renders_at_once_with_a_skeleton_when_plex_must_be_asked(make_service, client_for):
     svc = make_service(cache_file={"cache_time": _hours_ago(2), "libraries_time": _hours_ago(2), "libraries": LIBS})
     plex = _plex_down()
-    with patch("plexapi.server.PlexServer", plex):
+    with patch("core.silo_api.SiloClient", plex):
         page = client_for(svc).get("/settings/libraries").text
     assert plex.call_count == 0  # the page did not wait for Plex
     assert 'hx-get="/settings/libraries/cards" hx-trigger="load"' in page
@@ -190,21 +190,21 @@ def test_page_has_the_cards_when_the_list_is_fresh(make_service, client_for):
     svc = make_service(cache_file={"cache_time": _hours_ago(0), "libraries_time": _hours_ago(0), "libraries": LIBS})
     page = client_for(svc).get("/settings/libraries").text
     assert 'hx-get="/settings/libraries/cards" hx-trigger="load"' not in page
-    assert 'id="library-card-1"' in page and "Couldn't reach Plex" not in page
+    assert 'id="library-card-1"' in page and "Couldn't reach Silo" not in page
 
 
 def test_cards_say_the_list_is_not_current_and_offer_retry(make_service, client_for):
     svc = make_service(cache_file={"cache_time": _hours_ago(2), "libraries_time": _hours_ago(2), "libraries": LIBS})
-    with patch("plexapi.server.PlexServer", _plex_down()):
+    with patch("core.silo_api.SiloClient", _plex_down()):
         cards = client_for(svc).get("/settings/libraries/cards").text
-    assert "Couldn't reach Plex." in cards and "library list from 2 hr ago" in cards
+    assert "Couldn't reach Silo." in cards and "library list from 2 hr ago" in cards
     assert 'hx-get="/settings/libraries/cards?retry=true"' in cards
     assert 'id="library-card-1"' in cards and 'id="library-card-2"' in cards
 
 
 def test_cards_explain_when_there_is_no_list_at_all(make_service, client_for):
     svc = make_service()
-    with patch("plexapi.server.PlexServer", _plex_down()):
+    with patch("core.silo_api.SiloClient", _plex_down()):
         cards = client_for(svc).get("/settings/libraries/cards").text
     assert "so the library list can't be shown" in cards
     assert "?retry=true" in cards

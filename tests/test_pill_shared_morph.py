@@ -62,13 +62,13 @@ def test_ready_pill_shows_the_last_run():
     compact, expanded = _views(_render(scheduler_status=None, idle_info=info), "idle-ready-pill")
     assert 'data-di-num="last-run"' in compact and ">Ran 2 hr ago</span>" in compact
     assert 'data-di-shared="label" data-di-num="last-run-detail">Last run 2 hr ago · 12 cached (38.20 GB)</span>' in expanded
-    assert '<span class="di-label">PlexCache Ready</span>' in expanded
+    assert '<span class="di-label">SiloCache Ready</span>' in expanded
     assert 'href="/settings/schedule#setting-schedule_enabled"' in expanded
 
 
 def test_ready_pill_without_info_falls_back():
     compact, expanded = _views(_render(scheduler_status=None), "idle-ready-pill")
-    assert ">PlexCache</span>" in compact
+    assert ">SiloCache</span>" in compact
     assert ">Ready to run</span>" in expanded
 
 

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""PlexCache-D - Plex media caching automation for Unraid.
+"""SiloCache-D - Silo media caching automation for Unraid.
 
-This is the unified entry point for PlexCache-D. It provides:
+This is the unified entry point for SiloCache-D. It provides:
 - Automatic first-run setup when no configuration exists
 - Manual setup access via --setup flag
 - Web UI via --web flag
 - Normal caching operation
 
 Usage:
-    python plexcache.py              # Run caching (auto-setup if needed)
-    python plexcache.py --setup      # Run setup wizard
-    python plexcache.py --web        # Start web UI
-    python plexcache.py --dry-run    # Simulate without moving files
-    python plexcache.py --verbose    # Enable debug logging
-    python plexcache.py --help       # Show help
+    python silocache.py              # Run caching (auto-setup if needed)
+    python silocache.py --setup      # Run setup wizard
+    python silocache.py --web        # Start web UI
+    python silocache.py --dry-run    # Simulate without moving files
+    python silocache.py --verbose    # Enable debug logging
+    python silocache.py --help       # Show help
 """
 import sys
 import os
@@ -25,12 +25,12 @@ def get_help_text():
     python_cmd = os.path.basename(sys.executable)
 
     return f"""
-PlexCache-D - Plex media caching automation for Unraid
+SiloCache-D - Silo media caching automation for Unraid
 
-Usage: {python_cmd} plexcache.py [OPTIONS]
+Usage: {python_cmd} silocache.py [OPTIONS]
 
 Options:
-  --setup               Run the setup wizard to configure PlexCache
+  --setup               Run the setup wizard to configure SiloCache-D
   --web                 Start the web UI (FastAPI server)
   --dry-run             Simulate operations without moving files
   --verbose, -v         Enable debug-level logging
@@ -41,9 +41,9 @@ Options:
 
 Pinned Media:
   --list-pins           List all pinned media items
-  --pin KEY             Pin a media item by Plex rating key
-  --unpin KEY           Unpin a media item by Plex rating key
-  --pin-by-title TITLE  Search Plex by title and pin interactively
+  --pin KEY             Pin a media item by Silo content ID
+  --unpin KEY           Unpin a media item by Silo content ID
+  --pin-by-title TITLE  Search Silo by title and pin interactively
 
 Web UI Options (use with --web):
   --host HOST           Host to bind to (default: 127.0.0.1)
@@ -51,16 +51,16 @@ Web UI Options (use with --web):
   --reload              Enable auto-reload for development
 
 Examples:
-  {python_cmd} plexcache.py                     Run caching (auto-setup on first run)
-  {python_cmd} plexcache.py --setup             Configure or reconfigure settings
-  {python_cmd} plexcache.py --web               Start web UI on localhost:5000
-  {python_cmd} plexcache.py --web --port 8080   Start web UI on custom port
-  {python_cmd} plexcache.py --dry-run --verbose Test run with full debug output
-  {python_cmd} plexcache.py --show-priorities   See which files would be evicted first
-  {python_cmd} plexcache.py --list-pins         Show all pinned media
-  {python_cmd} plexcache.py --pin-by-title "Breaking Bad"  Search and pin
+  {python_cmd} silocache.py                     Run caching (auto-setup on first run)
+  {python_cmd} silocache.py --setup             Configure or reconfigure settings
+  {python_cmd} silocache.py --web               Start web UI on localhost:5000
+  {python_cmd} silocache.py --web --port 8080   Start web UI on custom port
+  {python_cmd} silocache.py --dry-run --verbose Test run with full debug output
+  {python_cmd} silocache.py --show-priorities   See which files would be evicted first
+  {python_cmd} silocache.py --list-pins         Show all pinned media
+  {python_cmd} silocache.py --pin-by-title "Breaking Bad"  Search and pin
 
-Documentation: https://github.com/StudioNirin/PlexCache-D
+Documentation: https://github.com/Mathmxp/SiloCache-D
 """
 
 
@@ -108,11 +108,11 @@ def run_web_ui():
     except ImportError as e:
         print(f"Error: Failed to import web application: {e}")
         print("")
-        print("Make sure you're running from the PlexCache-D directory.")
+        print("Make sure you're running from the SiloCache-D directory.")
         return 1
 
     print("=" * 60)
-    print("  PlexCache-D Web UI")
+    print("  SiloCache-D Web UI")
     print("=" * 60)
     print(f"  URL: http://{host}:{port}")
     print(f"  Reload: {'Enabled' if reload_enabled else 'Disabled'}")
@@ -132,7 +132,7 @@ def run_web_ui():
 
 
 def main():
-    """Main entry point for PlexCache-D."""
+    """Main entry point for SiloCache-D."""
     # Check for help flags
     if "--help" in sys.argv or "-h" in sys.argv or "--h" in sys.argv:
         print(get_help_text())
@@ -140,9 +140,7 @@ def main():
 
     # Check for --setup flag (explicit setup request)
     if "--setup" in sys.argv:
-        from core.setup import run_setup
-        run_setup()
-        return 0
+        return run_web_ui()
 
     # Check for --web flag (start web UI)
     if "--web" in sys.argv:
@@ -156,9 +154,7 @@ def main():
     if not os.path.exists(settings_path):
         print("No configuration found. Starting setup wizard...")
         print()
-        from core.setup import run_setup
-        run_setup()
-        return 0
+        return run_web_ui()
 
     # Normal operation - run the caching application
     from core.app import main as app_main

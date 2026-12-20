@@ -16,11 +16,11 @@
 #}
 
 {% set SOURCE_TOOLTIPS = {
-    'ondeck':          'On a Plex user\'s OnDeck, so PlexCache keeps it on cache for now.',
-    'watchlist':       'On a Plex user\'s Watchlist, so PlexCache keeps it on cache for now.',
+    'ondeck':          'On a Plex user\'s OnDeck, so SiloCache keeps it on cache for now.',
+    'watchlist':       'On a Plex user\'s Watchlist, so SiloCache keeps it on cache for now.',
     'stale_ondeck':    'Cached for OnDeck, but it has since dropped off. The next run moves it back to the array.',
     'stale_watchlist': 'Cached for a Watchlist, but it has since dropped off. The next run moves it back to the array.',
-    'other':           'On cache, but PlexCache no longer has a reason to keep it. The next run moves it back to the array.'
+    'other':           'On cache, but SiloCache no longer has a reason to keep it. The next run moves it back to the array.'
 } %}
 
 {#
@@ -29,14 +29,16 @@
   installs, and then the badges render exactly as before. Jellyfin has no
   Watchlist, so its side of a Watchlist badge is a favorite.
 #}
-{% set SERVER_LABELS = {'plex': 'Plex', 'jellyfin': 'Jellyfin'} %}
+{% set SERVER_LABELS = {'silo': 'Silo', 'plex': 'Plex', 'jellyfin': 'Jellyfin'} %}
 {% set SERVER_TOOLTIPS = {
     'ondeck': {
         'plex':     'on a Plex user\'s OnDeck',
+        'silo': 'in a Silo profile’s Continue Watching or Next Up',
         'jellyfin': 'in a Jellyfin user\'s Continue Watching or Next Up'
     },
     'watchlist': {
         'plex':     'on a Plex user\'s Watchlist',
+        'silo': 'on a Silo profile’s watchlist',
         'jellyfin': 'on a Jellyfin user\'s favorites'
     }
 } %}
@@ -47,7 +49,7 @@
 {%- set reasons = [] -%}
 {%- for s in known %}{% set _ = reasons.append(SERVER_TOOLTIPS[kind][s]) %}{% endfor -%}
 {%- set reason = reasons | join(' and ') -%}
-<span class="badge {{ css }}" title="{{ reason[:1] | upper }}{{ reason[1:] }}, so PlexCache keeps it on cache for now.">
+<span class="badge {{ css }}" title="{{ reason[:1] | upper }}{{ reason[1:] }}, so SiloCache keeps it on cache for now.">
   {{- label }} · {% for s in known %}{{ SERVER_LABELS[s] }}{% if not loop.last %} + {% endif %}{% endfor -%}
 </span>
 {%- else -%}

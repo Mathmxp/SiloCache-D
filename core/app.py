@@ -28,7 +28,8 @@ from core import __version__
 from core.config import ConfigManager
 from core.logging_config import LoggingManager, reset_warning_error_flag
 from core.system_utils import SystemDetector, FileUtils, SingleInstanceLock, get_disk_usage, get_array_direct_path, detect_zfs, set_zfs_prefixes, format_bytes, apply_file_ownership, create_dir_with_ownership, check_cache_share_alignment, cleanup_empty_parent_folders, resolve_cache_boundary, sweep_empty_folders
-from core.plex_api import PlexManager, OnDeckItem
+from core.plex_api import OnDeckItem
+from core.silo_api import SiloError, SiloManager
 from core.jellyfin_api import ActiveSessions, JellyfinManager
 from core.file_operations import MultiPathModifier, SiblingFileFinder, FileFilter, FileMover, PlexcachedRestorer, CacheTimestampTracker, WatchlistTracker, OnDeckTracker, CachePriorityManager, PlexcachedMigration, get_media_identity, find_matching_plexcached, is_directory_level_file, is_video_file, save_json_atomically
 from core.pinned_media import PinnedMediaTracker, resolve_pins_to_paths
@@ -72,6 +73,7 @@ class PlexCacheApp:
         
         # State variables
         self.files_to_skip = []
+        self._silo_playing_paths = None
         self.media_to_cache = []
         self.all_active_media = []
         self.media_to_array = []
@@ -207,22 +209,14 @@ class PlexCacheApp:
             # Set debug mode early so all debug messages show
             self._set_debug_mode()
 
-            # Pin a stable Plex device identity before any Plex connection so the
-            # server sees one known "PlexCache-D" device instead of re-flagging it
-            # as new on each run/container recreation (issue #190).
-            try:
-                from core.plex_api import ensure_plex_client_identity, PLEXCACHE_CLIENT_ID_KEY
-                client_id = ensure_plex_client_identity(str(self.config_file))
-                if client_id:
-                    # Keep the in-memory config in sync so a later config save
-                    # (e.g. new-user discovery) doesn't drop the persisted id.
-                    self.config_manager.settings_data[PLEXCACHE_CLIENT_ID_KEY] = client_id
-            except Exception as e:
-                logging.warning(f"Could not set stable Plex client identity (non-fatal): {e}")
-
             # Log startup diagnostics after log level is configured
             if self.verbose:
                 self._log_startup_diagnostics()
+
+            self._init_plex_manager()
+            self._connect_to_plex()
+            self._init_path_modifier()
+            self._check_active_sessions()
 
             # Migrate old exclude file name before any initialization
             self._migrate_exclude_file()
@@ -230,9 +224,13 @@ class PlexCacheApp:
             # Initialize components that depend on config
             logging.debug("Initializing components...")
             self._initialize_components()
-
-            # One-time sweep for folders emptied by pre-fix evictions (issue #196)
-            self._backfill_empty_folder_cleanup()
+            if isinstance(self.plex_manager, SiloManager):
+                for file_path in tuple(self.files_to_skip):
+                    for sibling in self.timestamp_tracker.get_associated_files(file_path):
+                        self.files_to_skip.append(sibling)
+                        real_path, _ = self.file_path_modifier.convert_cache_to_real(sibling)
+                        if real_path:
+                            self.files_to_skip.append(real_path)
 
             # Warn if .plexcached backups are disabled
             if not self.config_manager.cache.create_plexcached_backups:
@@ -270,12 +268,6 @@ class PlexCacheApp:
             if not self._mount_paths_safe and self.file_mover:
                 self.file_mover.mount_paths_validated = False
 
-            # Connect to Plex
-            self._connect_to_plex()
-
-            # Check for active sessions
-            self._check_active_sessions()
-
             # Check for stop request before processing
             if self.should_stop:
                 logging.info("Operation stopped before processing media")
@@ -289,7 +281,9 @@ class PlexCacheApp:
                 logging.info("Operation stopped before moving files")
                 return
 
-            # Move files
+            # Recheck playback after the catalog requests before touching media.
+            self._check_active_sessions()
+            self._backfill_empty_folder_cleanup()
             self._move_files()
 
             # Check for stop request after moving files
@@ -418,7 +412,7 @@ class PlexCacheApp:
         self._run_id = uuid.uuid4().hex
         # Log version and build info for debugging
         build_commit = os.environ.get('GIT_COMMIT', 'dev')
-        logging.info(f"=== PlexCache-D v{__version__} (build: {build_commit}) run_id={self._run_id} ===")
+        logging.info(f"=== SiloCache-D v{__version__} (build: {build_commit}) run_id={self._run_id} ===")
         # Log file ownership configuration (PUID/PGID)
         self.file_utils.log_ownership_config()
 
@@ -561,20 +555,9 @@ class PlexCacheApp:
         return False
 
     def _init_plex_manager(self) -> None:
-        """Initialize the Plex manager with token cache."""
-        logging.debug("Initializing Plex manager...")
-        token_cache_file = str(self.config_manager.get_user_tokens_file())
-        rss_cache_file = str(self.config_manager.get_rss_cache_file())
-        self.plex_manager = PlexManager(
-            plex_url=self.config_manager.plex.plex_url,
-            plex_token=self.config_manager.plex.plex_token,
-            retry_limit=self.config_manager.performance.retry_limit,
-            delay=self.config_manager.performance.delay,
-            token_cache_file=token_cache_file,
-            rss_cache_file=rss_cache_file,
-            plex_db_path=self.config_manager.plex.plex_db_path,
-            watchlist_enabled=self.config_manager.cache.watchlist_toggle
-        )
+        """Initialize the Silo media source."""
+        config = self.config_manager.plex
+        self.plex_manager = SiloManager(config.silo_url, config.silo_api_key, config.valid_sections)
 
     def _init_jellyfin_manager(self) -> None:
         """Initialize the optional Jellyfin OnDeck source."""
@@ -650,7 +633,7 @@ class PlexCacheApp:
             path_modifier=self.file_path_modifier,
             is_docker=self.system_detector.is_docker
         )
-        if migration.needs_migration():
+        if not self.files_to_skip and migration.needs_migration():
             logging.info("[MIGRATION] Running one-time migration for .plexcached backups...")
             max_concurrent = self.config_manager.performance.max_concurrent_moves_array
             migration.run_migration(dry_run=self.dry_run, max_concurrent=max_concurrent)
@@ -857,13 +840,6 @@ class PlexCacheApp:
         """Initialize components that depend on configuration."""
         logging.debug("Initializing application components...")
 
-        # Initialize Plex manager
-        self._init_plex_manager()
-        self._init_jellyfin_manager()
-
-        # Initialize path modifier and subtitle finder
-        self._init_path_modifier()
-
         # Detect ZFS-backed path mappings (must happen before any file operations)
         self._detect_zfs_paths()
 
@@ -1030,6 +1006,7 @@ class PlexCacheApp:
     def _connect_to_plex(self) -> None:
         """Connect to the Plex server and load user tokens."""
         self.plex_manager.connect()
+        logging.info("Connected to Silo")
 
         # Load user tokens once at startup (reduces plex.tv API calls)
         if self.config_manager.plex.users_toggle:
@@ -1091,7 +1068,22 @@ class PlexCacheApp:
                 logging.error(f"Failed to save new users to settings: {e}")
 
     def _check_active_sessions(self) -> None:
-        """Check for active Plex and Jellyfin sessions."""
+        """Check for active playback before touching media."""
+        if isinstance(self.plex_manager, SiloManager):
+            count = self.plex_manager.get_active_sessions()
+            if count and self.config_manager.exit_if_active_session:
+                raise SiloError("Silo playback is active. The cache run was held.")
+            paths = self.plex_manager.playing_paths(count) if count else set()
+            if self._silo_playing_paths is not None and paths - self._silo_playing_paths:
+                raise SiloError("Silo playback started during planning. The cache run was held.")
+            if self._silo_playing_paths is None:
+                for real_path in self.file_path_modifier.modify_file_paths(sorted(paths)):
+                    self.files_to_skip.append(real_path)
+                    cache_path, _ = self.file_path_modifier.convert_real_to_cache(real_path)
+                    if cache_path:
+                        self.files_to_skip.append(cache_path)
+            self._silo_playing_paths = paths
+            return
         sessions = self.plex_manager.get_active_sessions()
         jellyfin_sessions = (self.jellyfin_manager.get_active_sessions() if self.jellyfin_manager
                              else ActiveSessions(0, []))
@@ -1465,9 +1457,12 @@ class PlexCacheApp:
                 # The one caller that prunes. Read-only render paths pass the
                 # default (False) so loading a page can't delete a pin whose
                 # item is only transiently missing from Plex.
-                prune=True,
+                prune=not isinstance(self.plex_manager, SiloManager),
+                **({"strict": True} if isinstance(self.plex_manager, SiloManager) else {}),
             )
         except Exception as e:
+            if isinstance(self.plex_manager, SiloManager):
+                raise
             logging.error(
                 f"Failed to resolve pinned media: {type(e).__name__}: {e}. "
                 f"Run will continue without pinned media protection."
@@ -1476,7 +1471,7 @@ class PlexCacheApp:
 
         if orphaned:
             logging.info(
-                f"[PINNED] Removed {len(orphaned)} orphaned pin(s) "
+                f"[PINNED] Found {len(orphaned)} unresolved pin(s) "
                 f"(items no longer in Plex)"
             )
 
@@ -1567,7 +1562,7 @@ class PlexCacheApp:
         """
         complete = set()
         if self.plex_manager.is_watchlist_data_complete() and not rss_failed:
-            complete.add('plex')
+            complete.add("silo" if isinstance(self.plex_manager, SiloManager) else "plex")
         if (not self.jellyfin_manager or not self.config_manager.jellyfin.favorites_toggle
                 or self.jellyfin_manager.is_favorites_data_complete()):
             complete.add('jellyfin')
@@ -1587,6 +1582,7 @@ class PlexCacheApp:
         # Which media server reported each tracker path this run, to prune stale sources
         seen_sources: Dict[str, Set[str]] = {}
         rss_failed = False
+        source = "silo" if isinstance(self.plex_manager, SiloManager) else "plex"
 
         try:
             if retention_days > 0:
@@ -1616,9 +1612,9 @@ class PlexCacheApp:
                 # Update watchlist tracker with timestamp and rating_key
                 self.watchlist_tracker.update_entry(
                     file_path, username, watchlisted_at,
-                    rating_key=rating_key, media_type=media_type,
+                    rating_key=rating_key, media_type=media_type, source=source,
                 )
-                seen_sources.setdefault(file_path, set()).add('plex')
+                seen_sources.setdefault(file_path, set()).add(source)
 
                 # Check watchlist retention (skip expired items, with per-user override)
                 user_retention = per_user_wl_days.get(username, retention_days)
@@ -1635,7 +1631,8 @@ class PlexCacheApp:
                 return result_set
 
             # --- Remote users via RSS ---
-            if self.config_manager.cache.remote_watchlist_toggle and self.config_manager.cache.remote_watchlist_rss_url:
+            if (source == "plex" and self.config_manager.cache.remote_watchlist_toggle
+                    and self.config_manager.cache.remote_watchlist_rss_url):
                 logging.debug("Fetching watchlist via RSS feed for remote users...")
                 try:
                     # Use get_watchlist_media with rss_url parameter; users_toggle=False because this is just RSS
@@ -1747,6 +1744,8 @@ class PlexCacheApp:
                 result_set.update(siblings)
 
         except Exception as e:
+            if source == "silo":
+                raise
             logging.exception(f"An error occurred while processing the watchlist: {type(e).__name__}: {e}")
 
         return result_set
@@ -3106,6 +3105,9 @@ class PlexCacheApp:
 
         # Get current PlexCache tracked size and file list
         plexcache_tracked, cached_files = self._get_plexcache_tracked_size()
+        skipped = set(getattr(self, "files_to_skip", ()))
+        if skipped:
+            cached_files = [file for file in cached_files if file not in skipped]
         if not cached_files:
             return (0, 0)
 

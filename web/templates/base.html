@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}{{ page_title | default('PlexCache-D') }}{% endblock %} - PlexCache-D</title>
+    <title>{% block title %}{{ page_title | default('SiloCache-D') }}{% endblock %} - SiloCache-D</title>
 
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
@@ -60,10 +60,10 @@
         </button>
         <div class="mobile-brand">
             <div class="sidebar-brand-icon"><i data-lucide="hard-drive"></i></div>
-            <span>PlexCache-D</span>
+            <span>SiloCache-D</span>
             {% if update %}
             <a class="mobile-update" href="{{ update.url }}" target="_blank" rel="noopener"
-               title="See what's new in v{{ update.version }}" aria-label="PlexCache-D v{{ update.version }} is available">
+               title="See what's new in v{{ update.version }}" aria-label="SiloCache-D v{{ update.version }} is available">
                 <i data-lucide="circle-fading-arrow-up"></i>v{{ update.version }}
             </a>
             {% endif %}
@@ -84,9 +84,9 @@
         <nav class="sidebar">
             <div class="sidebar-brand">
                 <div class="sidebar-brand-icon{% if update %} has-update{% endif %}"
-                     {% if update %}title="PlexCache-D v{{ update.version }} is available"{% endif %}><i data-lucide="hard-drive"></i></div>
+                     {% if update %}title="SiloCache-D v{{ update.version }} is available"{% endif %}><i data-lucide="hard-drive"></i></div>
                 <div class="sidebar-brand-text">
-                    <span>PlexCache-D</span>
+                    <span>SiloCache-D</span>
                     <small class="sidebar-brand-version"><a href="{{ version_url }}" target="_blank" rel="noopener"
                         title="{{ version_title }}">v{{ product_version }}</a>{% if tag_label %} <span class="dev-badge">{{ tag_label }}</span>{% endif %}</small>
                     {% if update %}
@@ -199,7 +199,7 @@
                 </script>
 
                 <footer class="app-footer">
-                    <span>PlexCache-D v{{ product_version }}</span>
+                    <span>SiloCache-D v{{ product_version }}</span>
                     {% if footer_links.build %}
                     <a href="{{ footer_links.build_url }}" target="_blank" rel="noopener">build {{ footer_links.build }}</a>
                     {% endif %}

@@ -717,7 +717,7 @@ function startDuplicateScan() {
         <div class="confirm-section">
             <h4 style="margin: 0 0 0.5rem 0; color: var(--plex-orange-text);">
                 <i data-lucide="scan-search" style="width: 18px; height: 18px; vertical-align: middle;"></i>
-                Scan Plex Libraries
+                Scan Silo Libraries
             </h4>
             <p style="margin: 0 0 1rem 0;">This will scan all movie and TV show libraries for items with multiple media files.</p>
         </div>
@@ -762,7 +762,7 @@ function deleteSelectedDuplicates(isDryRun) {
                 ${moreFiles}
             </ul>
         </div>
-        <p style="color: var(--warning); margin-top: 1rem;"><strong>Tip:</strong> Run a Plex library scan afterwards to clean up removed media entries.</p>
+        <p style="color: var(--warning); margin-top: 1rem;"><strong>Tip:</strong> Run a Silo library scan afterwards to clean up removed media entries.</p>
     `;
 
     showConfirmModal('Delete Duplicates', message, 'delete-duplicates', formData, isDryRun);
@@ -789,7 +789,7 @@ function deleteAllOrphanDuplicates(isDryRun) {
                 <li>Unresolved items (not in arr) are skipped</li>
             </ul>
         </div>
-        <p style="color: var(--warning); margin-top: 1rem;"><strong>Tip:</strong> Run a Plex library scan afterwards to clean up removed media entries.</p>
+        <p style="color: var(--warning); margin-top: 1rem;"><strong>Tip:</strong> Run a Silo library scan afterwards to clean up removed media entries.</p>
     `;
 
     showConfirmModal(action + ' All Orphans', message, 'delete-duplicates', formData, isDryRun);
