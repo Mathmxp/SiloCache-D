@@ -167,11 +167,11 @@ class TestEvictionSafetyInvariants:
         assert "Permission" in result["message"] or "denied" in result["message"]
 
     def test_plexcached_restore_then_delete_flow(self, tmp_path):
-        """When .plexcached backup exists, restores it and deletes cache copy."""
+        """When .silocached backup exists, restores it and deletes cache copy."""
         svc = _make_service(tmp_path)
         cache_path = "/mnt/cache/movie.mkv"
         array_path = "/mnt/user/movie.mkv"
-        plexcached_path = array_path + ".plexcached"
+        plexcached_path = array_path + ".silocached"
 
         _setup_tracking(svc, cache_path)
 
@@ -195,7 +195,7 @@ class TestEvictionSafetyInvariants:
             result = svc.evict_file(cache_path)
 
         assert result["success"]
-        # .plexcached should be renamed to original array path
+        # .silocached should be renamed to original array path
         assert any(plexcached_path == call[0] for call in rename_calls)
         # Cache file should be removed
         assert cache_path in remove_calls
@@ -301,7 +301,7 @@ class TestEvictionTrackingCleanup:
         """Successful eviction removes the file from timestamps.json."""
         svc = _make_service(tmp_path)
         cache_path = "/mnt/cache/movie.mkv"
-        plexcached_path = "/mnt/user/movie.mkv.plexcached"
+        plexcached_path = "/mnt/user/movie.mkv.silocached"
 
         _setup_tracking(svc, cache_path)
 
@@ -327,7 +327,7 @@ class TestEvictionTrackingCleanup:
         """Successful eviction removes the file from exclude list."""
         svc = _make_service(tmp_path)
         cache_path = "/mnt/cache/movie.mkv"
-        plexcached_path = "/mnt/user/movie.mkv.plexcached"
+        plexcached_path = "/mnt/user/movie.mkv.silocached"
 
         _setup_tracking(svc, cache_path)
         # Add another entry to verify it's preserved
@@ -362,7 +362,7 @@ class TestEvictionTrackingCleanup:
         original_exclude = svc.exclude_file.read_text()
 
         with patch('os.path.exists', return_value=False):
-            # File not on disk — will fail to find .plexcached or cache file
+            # File not on disk — will fail to find .silocached or cache file
             result = svc.evict_file(cache_path)
 
         # Tracking files unchanged (the function returned early before cleanup)

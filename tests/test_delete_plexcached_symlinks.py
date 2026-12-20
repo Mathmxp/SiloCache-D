@@ -1,6 +1,6 @@
-"""Backup Cleanup delete on .plexcached symlinks (#246).
+"""Backup Cleanup delete on .silocached symlinks (#246).
 
-A .plexcached that is a symlink to a cache file that no longer exists was
+A .silocached that is a symlink to a cache file that no longer exists was
 listed by the audit, but the delete checked os.path.exists(), which follows the
 link, so every one was skipped as "File not found" and the action reported 0.
 The delete now removes the link itself (never its target), and the completion
@@ -42,7 +42,7 @@ def svc(tmp_path):
 @pytest.mark.parametrize("workers", [1, 2])
 class TestDeleteSymlinkBackups:
     def test_dangling_link_is_removed(self, svc, tmp_path, workers):
-        link = tmp_path / "array" / "Show.en.srt.plexcached"
+        link = tmp_path / "array" / "Show.en.srt.silocached"
         link.parent.mkdir()
         _symlink(tmp_path / "cache" / "gone" / "Show.en.srt", link)
         assert not link.exists() and link.is_symlink()
@@ -57,7 +57,7 @@ class TestDeleteSymlinkBackups:
         target = tmp_path / "cache" / "Movie.mkv"
         target.parent.mkdir()
         target.write_bytes(b"x" * 100)
-        link = tmp_path / "array" / "Movie.mkv.plexcached"
+        link = tmp_path / "array" / "Movie.mkv.silocached"
         link.parent.mkdir()
         _symlink(target, link)
 
@@ -67,7 +67,7 @@ class TestDeleteSymlinkBackups:
         assert target.read_bytes() == b"x" * 100
 
     def test_regular_backup_still_deleted(self, svc, tmp_path, workers):
-        backup = tmp_path / "Movie.mkv.plexcached"
+        backup = tmp_path / "Movie.mkv.silocached"
         backup.write_bytes(b"x")
 
         result = svc.delete_plexcached([str(backup)], dry_run=False, max_workers=workers)
@@ -76,9 +76,9 @@ class TestDeleteSymlinkBackups:
         assert result.affected_count == 1
 
     def test_message_names_what_was_not_deleted(self, svc, tmp_path, workers):
-        backup = tmp_path / "A.mkv.plexcached"
+        backup = tmp_path / "A.mkv.silocached"
         backup.write_bytes(b"x")
-        missing = tmp_path / "B.mkv.plexcached"
+        missing = tmp_path / "B.mkv.silocached"
 
         result = svc.delete_plexcached([str(backup), str(missing)], dry_run=False,
                                        max_workers=workers)
@@ -88,7 +88,7 @@ class TestDeleteSymlinkBackups:
 
 
 def test_message_unchanged_when_all_deleted(svc, tmp_path):
-    backup = tmp_path / "A.mkv.plexcached"
+    backup = tmp_path / "A.mkv.silocached"
     backup.write_bytes(b"x")
     assert svc.delete_plexcached([str(backup)], dry_run=False).message == "Deleted 1 backup file(s)"
     assert svc.delete_plexcached([str(backup)], dry_run=True).message == "Would delete 1 backup file(s)"
@@ -119,11 +119,11 @@ def _render_completed(errors, affected_files=()):
 
 
 def test_pill_lists_error_reasons():
-    errors = [f"Show {i}.en.srt.plexcached: File not found" for i in range(8)]
+    errors = [f"Show {i}.en.srt.silocached: File not found" for i in range(8)]
     html = _render_completed(errors)
     for i in range(5):
-        assert f"'Show {i}.en.srt.plexcached: File not found'," in html
-    assert "Show 5.en.srt.plexcached" not in html  # first 5 only, then "+ N more errors"
+        assert f"'Show {i}.en.srt.silocached: File not found'," in html
+    assert "Show 5.en.srt.silocached" not in html  # first 5 only, then "+ N more errors"
     assert "more errors" in html
 
 
@@ -134,6 +134,6 @@ def test_pill_escapes_error_text():
 
 
 def test_pill_without_errors_has_no_error_rows():
-    html = _render_completed([], affected_files=["/mnt/user0/A.mkv.plexcached"])
+    html = _render_completed([], affected_files=["/mnt/user0/A.mkv.silocached"])
     assert "var errorLines = [\n" in html.replace("\r\n", "\n")
     assert "File not found" not in html

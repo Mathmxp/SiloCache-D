@@ -355,7 +355,7 @@ class TestApplyFileOwnership:
         monkeypatch.setenv("PUID", "99")
         monkeypatch.setenv("PGID", "100")
         src = tmp_path / "src.mkv"
-        dst = tmp_path / "dst.mkv.plexcached"
+        dst = tmp_path / "dst.mkv.silocached"
         src.write_bytes(b"movie")
         dst.write_bytes(b"movie")
 

@@ -1,7 +1,7 @@
 """Tests for FileUtils.get_total_size_of_files() and its missing-path warning.
 
 Sizing an array-destination move hands this helper /mnt/user0/ paths whose
-originals were renamed to .plexcached when PlexCache cached them. Every path
+originals were renamed to .silocached when PlexCache cached them. Every path
 legitimately misses, so warning about them fires on every healthy restore and
 teaches users to ignore warnings.
 """
@@ -89,7 +89,7 @@ class TestCallerPassesTheRightFlag:
     """_check_free_space_and_move_files() sizes array moves without warning.
 
     Drives the real method with a genuinely missing path, which is what an
-    array-destination move always looks like once the originals are .plexcached.
+    array-destination move always looks like once the originals are .silocached.
     """
 
     def _app(self, tmp_path, missing_path):
@@ -114,7 +114,7 @@ class TestCallerPassesTheRightFlag:
         return app
 
     def test_array_destination_does_not_warn(self, tmp_path, caplog):
-        missing = str(tmp_path / "Movie.mkv")  # renamed to .plexcached on the array
+        missing = str(tmp_path / "Movie.mkv")  # renamed to .silocached on the array
         app = self._app(tmp_path, missing)
 
         with caplog.at_level("DEBUG"):

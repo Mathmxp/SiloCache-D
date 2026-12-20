@@ -1,7 +1,7 @@
-"""A full array disk refuses the .plexcached rename; say that, not "Error copying".
+"""A full array disk refuses the .silocached rename; say that, not "Error copying".
 
 Caching copies the file to the pool first, then renames the array original to
-<name>.plexcached. On XFS the longer name can need a new directory block, so on
+<name>.silocached. On XFS the longer name can need a new directory block, so on
 a disk with no free space left the rename fails with ENOSPC after the copy has
 already succeeded (seen on an 18 TB disk with 28.7 KB free). The container only
 mounts /mnt/user0, which reports free space for the whole array, so this cannot

@@ -4,7 +4,7 @@ Manual eviction from the Cached Files page deleted the file and stopped, so the
 movie folder (and the show/season chain for TV) stayed on the cache drive. The
 normal move-to-array path had always cleaned up; the evict paths never did.
 
-Exercises the real evict_file() against a temp filesystem — the .plexcached
+Exercises the real evict_file() against a temp filesystem — the .silocached
 backup is restored, the cache copy removed, and the emptied folders go with it.
 """
 
@@ -68,11 +68,11 @@ def _make_service(tmp_path, settings):
 
 
 def _stage(cache_file, array_file):
-    """Put a cache copy in place with its .plexcached backup on the array."""
+    """Put a cache copy in place with its .silocached backup on the array."""
     os.makedirs(os.path.dirname(cache_file), exist_ok=True)
     os.makedirs(os.path.dirname(array_file), exist_ok=True)
     Path(cache_file).write_bytes(b"\0" * 1024)
-    Path(array_file + ".plexcached").write_bytes(b"\0" * 1024)
+    Path(array_file + ".silocached").write_bytes(b"\0" * 1024)
 
 
 @pytest.fixture

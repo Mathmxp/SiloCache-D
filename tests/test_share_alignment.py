@@ -4,7 +4,7 @@ Unraid merges a share's pool tier and array tier under one /mnt/user/<share>/
 path. Caching only works when the cache destination is the *same* share as the
 media: a file moves between tiers and the path Plex reads never changes. Point
 the cache at a different share and the cached copy lands where Plex isn't
-looking, leaving only the .plexcached stub (issues #189, #196).
+looking, leaving only the .silocached stub (issues #189, #196).
 
 These tests pin the real configurations from both reports so the checks can't
 silently regress into missing them.

@@ -170,9 +170,9 @@
                 <label class="switch">
                     <input type="checkbox" name="create_plexcached_backups"
                            {% if settings.create_plexcached_backups | default(true) %}checked{% endif %}>
-                    <span>Create .plexcached Backup Files</span>
+                    <span>Create .silocached Backup Files</span>
                 </label>
-                <div class="form-hint">Caching renames the array file to <code>.plexcached</code> instead of
+                <div class="form-hint">Caching renames the array file to <code>.silocached</code> instead of
                     deleting it, so a cached file can be recovered if the cache drive fails.
                     <strong>Off means the array copy is deleted, not renamed, and cached files cannot be
                     recovered.</strong> Only turn this off if you run Mover Tuning on a
@@ -227,7 +227,7 @@
                            {% if settings.backup_upgraded_files | default(true) %}checked{% endif %}>
                     <span>Backup Upgraded Files</span>
                 </label>
-                <div class="form-hint">When a cached file is upgraded, create a .plexcached backup of the new file on the array (only if the old file had a backup).</div>
+                <div class="form-hint">When a cached file is upgraded, create a .silocached backup of the new file on the array (only if the old file had a backup).</div>
             </div>
 
             <div class="form-group" data-setting-id="hardlinked_files">

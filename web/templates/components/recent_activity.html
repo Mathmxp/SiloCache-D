@@ -28,14 +28,14 @@
 {% set ACTION_LABELS = {'Protected': 'Kept on Cache'} %}
 {% set ACTION_TOOLTIPS = {
     'Cached':          'Copied to the cache pool.',
-    'Restored':        'Moved back to the array using its .plexcached backup.',
-    'Moved':           'Copied back to the array. No .plexcached backup existed.',
+    'Restored':        'Moved back to the array using its .silocached backup.',
+    'Moved':           'Copied back to the array. No .silocached backup existed.',
     'Released':        'Handed to the Unraid mover, which relocates it on its own schedule.',
     'Protected':       'Kept on cache so the Unraid mover leaves it alone.',
     'Moved to Array':  'Copied to the array by a maintenance action.',
-    'Fixed':           'Cache copy removed and its .plexcached backup restored.',
-    'Restored Backup': 'A .plexcached backup was restored to its original name.',
-    'Deleted Backup':  'An orphaned .plexcached backup was deleted.'
+    'Fixed':           'Cache copy removed and its .silocached backup restored.',
+    'Restored Backup': 'A .silocached backup was restored to its original name.',
+    'Deleted Backup':  'An orphaned .silocached backup was deleted.'
 } %}
 
 {% macro action_badge(action) -%}

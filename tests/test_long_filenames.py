@@ -1,7 +1,7 @@
 """Names near the filesystem's 255-byte limit (#250).
 
 The temporary copy name `.<name>.pc-part` is 9 bytes longer than the real name,
-and the backup `<name>.plexcached` 11 bytes longer, so a name that is fine on
+and the backup `<name>.silocached` 11 bytes longer, so a name that is fine on
 its own could not be cached: Errno 36 at the copy, or at the backup rename
 after the whole file had been copied.
 
@@ -142,7 +142,7 @@ def _cache(tmp_path, name, backups=True):
 
 
 def test_backup_name_too_long_skips_before_copying(tmp_path, caplog):
-    name = _named(LIMIT - 5)  # fits; with .plexcached it doesn't
+    name = _named(LIMIT - 5)  # fits; with .silocached it doesn't
     with caplog.at_level(logging.INFO):
         rc, src, final, partial, file_utils = _cache(tmp_path, name)
 
@@ -184,7 +184,7 @@ def test_skips_are_counted_in_the_summary(tmp_path, caplog):
     cmd = (("/array/a.mkv", "/cache"), "/cache/a.mkv", 10, None)
     with caplog.at_level(logging.WARNING):
         mover._execute_move_commands([cmd], 1, 1, "cache", 10)
-    assert "1 skipped (name too long for a .plexcached backup)" in caplog.text
+    assert "1 skipped (name too long for a .silocached backup)" in caplog.text
 
 
 # --- Leftovers and Move to Array --------------------------------------------

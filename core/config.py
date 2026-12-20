@@ -222,7 +222,7 @@ class CacheConfig:
     # Only evict items with priority score below this threshold (0-100)
     eviction_min_priority: int = 60
 
-    # .plexcached backup files: when moving files to cache, rename array file to .plexcached
+    # .silocached backup files: when moving files to cache, rename array file to .silocached
     # This provides a backup on the array in case the cache drive fails.
     # Disable this if you use Mover Tuning with cache:prefer shares
     # WARNING: If disabled, cached files CANNOT be recovered if the cache drive fails
@@ -249,7 +249,7 @@ class CacheConfig:
     cleanup_empty_folders: bool = True
 
     # Create symlinks at original file locations after caching (non-Unraid systems)
-    # On non-Unraid/non-mergerfs systems, Plex loses access when originals are renamed to .plexcached.
+    # On non-Unraid/non-mergerfs systems, Plex loses access when originals are renamed to .silocached.
     # Symlinks let Plex still find files at their original paths via the cache copy.
     use_symlinks: bool = False
 
@@ -257,8 +257,8 @@ class CacheConfig:
     # Detects file swaps via Plex rating_key and transfers exclude list + tracker entries
     auto_transfer_upgrades: bool = True
 
-    # Create .plexcached backup for upgraded files (only if old backup existed)
-    # When a cached file is upgraded, copy the new file to array as .plexcached backup
+    # Create .silocached backup for upgraded files (only if old backup existed)
+    # When a cached file is upgraded, copy the new file to array as .silocached backup
     backup_upgraded_files: bool = True
 
     # Excluded folders: skip these directories during cache scanning
@@ -660,7 +660,7 @@ class ConfigManager:
 
         self._validate_eviction_settings()
 
-        # Load .plexcached backup setting (default True for safety)
+        # Load .silocached backup setting (default True for safety)
         self.cache.create_plexcached_backups = self.settings_data.get('create_plexcached_backups', True)
 
         # Load hard-linked files handling setting (default "skip" for safety)

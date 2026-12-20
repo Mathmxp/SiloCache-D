@@ -1,7 +1,7 @@
-"""An upgrade must never leave a cached file with no .plexcached backup.
+"""An upgrade must never leave a cached file with no .silocached backup.
 
 When Sonarr/Radarr replaces a cached file, PlexCache swaps the array backup:
-the old .plexcached is outdated, and a new one is copied from the new cache
+the old .silocached is outdated, and a new one is copied from the new cache
 file. Doing the delete first means any failure on the copy (ENOSPC, a
 permission error, a disappearing source) ends with neither backup present, and
 PlexcachedRestorer has nothing to restore for that file.
@@ -23,7 +23,7 @@ for _mod_name in ['plexapi', 'plexapi.server', 'plexapi.video', 'plexapi.myplex'
 
 from conftest import create_test_file  # noqa: E402
 
-PLEXCACHED = ".plexcached"
+PLEXCACHED = ".silocached"
 
 
 def _app(backup_upgraded=True, create_backups=True):

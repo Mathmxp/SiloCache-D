@@ -463,7 +463,7 @@ function restoreOrphanedSelected(isDryRun = false) {
             ).join('')}
             ${orphanedPaths.length > 10 ? `<li>...and ${orphanedPaths.length - 10} more</li>` : ''}
         </ul>
-        <p>This will rename .plexcached files back to their original filenames on the array.</p>
+        <p>This will rename .silocached files back to their original filenames on the array.</p>
     `;
 
     showConfirmModal(`${action} Backups`, message, 'restore-plexcached', formData, isDryRun);
@@ -476,8 +476,8 @@ function restoreAllOrphaned(isDryRun = false) {
 
     const action = isDryRun ? 'Preview' : 'Restore';
     const message = `
-        <p>You are about to ${isDryRun ? 'preview restoring' : 'restore'} <strong>ALL orphaned</strong> .plexcached backup files.</p>
-        <p>This will rename .plexcached files back to their original filenames on the array.</p>
+        <p>You are about to ${isDryRun ? 'preview restoring' : 'restore'} <strong>ALL orphaned</strong> .silocached backup files.</p>
+        <p>This will rename .silocached files back to their original filenames on the array.</p>
         <p class="text-muted" style="margin-top: 0.5rem;"><em>Note: Redundant backups (where the original already exists) will not be affected.</em></p>
     `;
 
@@ -512,7 +512,7 @@ function deleteAllOrphaned(isDryRun = false) {
 
     const action = isDryRun ? 'Preview' : 'Delete';
     const message = `
-        <p>You are about to <strong style="color: var(--danger);">permanently delete ALL</strong> orphaned .plexcached backup files.</p>
+        <p>You are about to <strong style="color: var(--danger);">permanently delete ALL</strong> orphaned .silocached backup files.</p>
         <p style="color: var(--warning);"><strong>Warning:</strong> This cannot be undone. Only delete if you no longer need these backups.</p>
     `;
 
@@ -536,7 +536,7 @@ function repairAllRepairable(isDryRun = false) {
             <strong>What will happen:</strong>
             <ol style="margin: 0.5rem 0 0 1.5rem; padding: 0;">
                 <li>Detect the media extension from the sibling file</li>
-                <li>Rename e.g. <code>Name.plexcached</code> → <code>Name.mkv.plexcached</code></li>
+                <li>Rename e.g. <code>Name.silocached</code> → <code>Name.mkv.silocached</code></li>
             </ol>
         </div>
         <p class="text-muted"><em>This is a safe rename operation — no files are deleted or moved.</em></p>

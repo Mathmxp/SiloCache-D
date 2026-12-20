@@ -309,7 +309,7 @@ class TestStopCheckInServiceMethods:
 
         files = []
         for i in range(5):
-            f = tmp_path / f"file{i}.mkv.plexcached"
+            f = tmp_path / f"file{i}.mkv.silocached"
             f.write_text("fake")
             files.append(str(f))
 
@@ -328,7 +328,7 @@ class TestStopCheckInServiceMethods:
 
         files = []
         for i in range(5):
-            f = tmp_path / f"file{i}.mkv.plexcached"
+            f = tmp_path / f"file{i}.mkv.silocached"
             f.write_text("fake")
             files.append(str(f))
 
@@ -347,7 +347,7 @@ class TestStopCheckInServiceMethods:
 
         files = []
         for i in range(3):
-            f = tmp_path / f"file{i}.mkv.plexcached"
+            f = tmp_path / f"file{i}.mkv.silocached"
             f.write_text("fake")
             files.append(str(f))
 

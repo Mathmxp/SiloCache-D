@@ -31,7 +31,7 @@
         </td>
         <td>
             {% if file.has_plexcached_backup %}
-            <span class="badge badge-success" title="A .plexcached backup exists on the array">Has backup</span>
+            <span class="badge badge-success" title="A .silocached backup exists on the array">Has backup</span>
             {% elif file.has_array_duplicate %}
             <span class="badge badge-info" title="This file also exists on the array">Has copy</span>
             {% else %}
@@ -59,7 +59,7 @@
         </td>
         <td>
             {% if child.has_plexcached_backup %}
-            <span class="badge badge-success" title="A .plexcached backup exists on the array">Has backup</span>
+            <span class="badge badge-success" title="A .silocached backup exists on the array">Has backup</span>
             {% elif child.has_array_duplicate %}
             <span class="badge badge-info" title="This file also exists on the array">Has copy</span>
             {% else %}

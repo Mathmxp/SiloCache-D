@@ -1,4 +1,4 @@
-"""Tests for .plexcached file extension handling.
+"""Tests for .silocached file extension handling.
 
 Tests get_media_identity() — the production function used for matching files
 across upgrade renames. Also verifies the PLEXCACHED_EXTENSION constant
@@ -26,11 +26,11 @@ from core.file_operations import (
 # ============================================================================
 
 class TestPlexcachedConstant:
-    """Verify the .plexcached extension constant."""
+    """Verify the .silocached extension constant."""
 
     def test_plexcached_extension_value(self):
-        """PLEXCACHED_EXTENSION is exactly '.plexcached'."""
-        assert PLEXCACHED_EXTENSION == ".plexcached"
+        """PLEXCACHED_EXTENSION is exactly '.silocached'."""
+        assert PLEXCACHED_EXTENSION == ".silocached"
 
 
 # ============================================================================
@@ -59,14 +59,14 @@ class TestGetMediaIdentity:
         assert "My Hero Academia - 170" in identity
 
     def test_plexcached_with_extension(self):
-        """Properly named .plexcached file extracts correct identity."""
-        path = "/mnt/user/TV/episode.mkv.plexcached"
+        """Properly named .silocached file extracts correct identity."""
+        path = "/mnt/user/TV/episode.mkv.silocached"
         identity = get_media_identity(path)
         assert identity == "episode"
 
     def test_plexcached_without_extension(self):
-        """Malformed .plexcached file (missing extension) still extracts identity."""
-        path = "/mnt/user/TV/episode.plexcached"
+        """Malformed .silocached file (missing extension) still extracts identity."""
+        path = "/mnt/user/TV/episode.silocached"
         identity = get_media_identity(path)
         assert identity == "episode"
 
@@ -85,7 +85,7 @@ class TestGetMediaIdentity:
     def test_real_filenames_from_bug_report(self):
         """Tests media identity with actual filenames from the bug report."""
         working = "My Hero Academia - 160 - Toshinori Yagi Rising Origin (HDTV-1080p 10bit DualAudio).mkv"
-        broken = "My Hero Academia - 164 - Historys Greatest Villain (HDTV-1080p 10bit DualAudio).plexcached"
+        broken = "My Hero Academia - 164 - Historys Greatest Villain (HDTV-1080p 10bit DualAudio).silocached"
 
         identity_working = get_media_identity(working)
         identity_broken = get_media_identity(broken)
@@ -99,26 +99,26 @@ class TestGetMediaIdentity:
 # ============================================================================
 
 class TestPlexcachedPathConstruction:
-    """Representative tests for .plexcached path construction pattern.
+    """Representative tests for .silocached path construction pattern.
 
     The correct pattern is: array_file + PLEXCACHED_EXTENSION
-    (appends .plexcached to the FULL filename including original extension).
+    (appends .silocached to the FULL filename including original extension).
     """
 
     def test_mkv_movie(self):
-        """Movie .mkv creates correct .plexcached path."""
+        """Movie .mkv creates correct .silocached path."""
         array_file = "/mnt/user0/Movies/Movie (2024).mkv"
         plexcached_file = array_file + PLEXCACHED_EXTENSION
-        assert plexcached_file.endswith(".mkv.plexcached")
+        assert plexcached_file.endswith(".mkv.silocached")
 
     def test_anime_with_parentheses(self):
-        """Anime filename with parentheses creates correct .plexcached path."""
+        """Anime filename with parentheses creates correct .silocached path."""
         array_file = "/mnt/user0/TV/My Hero Academia - 170 - My Hero Academia (HDTV-1080p 10bit DualAudio).mkv"
         plexcached_file = array_file + PLEXCACHED_EXTENSION
-        assert plexcached_file.endswith(").mkv.plexcached")
+        assert plexcached_file.endswith(").mkv.silocached")
 
     def test_unicode_filename(self):
-        """Unicode characters in filename create correct .plexcached path."""
+        """Unicode characters in filename create correct .silocached path."""
         array_file = "/mnt/user0/TV/僕のヒーローアカデミア - 170.mkv"
         plexcached_file = array_file + PLEXCACHED_EXTENSION
-        assert plexcached_file.endswith(".mkv.plexcached")
+        assert plexcached_file.endswith(".mkv.silocached")

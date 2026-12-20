@@ -72,7 +72,7 @@ Mover Tuning plugin, so the mover leaves cached files on the cache. Unraid's bui
   <!-- Paths -->
   <Config Name="Config" Target="/config" Default="/mnt/user/appdata/silocache-d" Mode="rw" Description="Persistent storage for settings, logs, and tracking data" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/silocache-d</Config>
   <Config Name="Cache" Target="/mnt/cache" Default="/mnt/cache" Mode="rw" Description="Your Unraid cache drive where media files are cached for fast access" Type="Path" Display="always" Required="true" Mask="false">/mnt/cache</Config>
-  <Config Name="Array" Target="/mnt/user0" Default="/mnt/user0" Mode="rw" Description="Direct array access (user0) for creating .plexcached backups" Type="Path" Display="always" Required="true" Mask="false">/mnt/user0</Config>
+  <Config Name="Array" Target="/mnt/user0" Default="/mnt/user0" Mode="rw" Description="Direct array access (user0) for creating .silocached backups" Type="Path" Display="always" Required="true" Mask="false">/mnt/user0</Config>
   <Config Name="User" Target="/mnt/user" Default="/mnt/user" Mode="rw" Description="User share for Silo library path resolution" Type="Path" Display="always" Required="true" Mask="false">/mnt/user</Config>
 
   <!-- Environment Variables -->

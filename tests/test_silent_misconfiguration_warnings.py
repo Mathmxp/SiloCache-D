@@ -6,7 +6,7 @@ identical to a healthy run:
 * Both eviction entry points size themselves against ``cache_limit``. With no
   limit set they returned immediately, so "smart" eviction plus a
   ``plexcache_quota`` evicted nothing, forever, silently.
-* Caching renames the original to ``.plexcached``. Off Unraid, without a
+* Caching renames the original to ``.silocached``. Off Unraid, without a
   merged view of the two paths, Plex stops finding the file unless
   ``use_symlinks`` is on, and that setting defaults to False.
 """

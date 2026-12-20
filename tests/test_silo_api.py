@@ -171,7 +171,7 @@ def test_cache_restore_cycle_holds_during_playback_and_api_failure(silo, tmp_pat
     run()
     assert cached.read_bytes() == b"media"
     assert media.is_symlink()
-    assert media.with_suffix(".mkv.plexcached").read_bytes() == b"media"
+    assert media.with_suffix(".mkv.silocached").read_bytes() == b"media"
 
     silo.home.clear()
     silo.active = True
@@ -195,7 +195,7 @@ def test_cache_restore_cycle_holds_during_playback_and_api_failure(silo, tmp_pat
     run()
     assert media.read_bytes() == b"media" and not media.is_symlink()
     assert not cached.exists()
-    assert not media.with_suffix(".mkv.plexcached").exists()
+    assert not media.with_suffix(".mkv.silocached").exists()
 
 
 def test_setup_and_connection_screen_use_silo_without_echoing_key(silo, tmp_path, monkeypatch):
@@ -236,3 +236,16 @@ def test_active_paths_use_the_silo_playing_version(silo):
     manager = SiloManager("http://silo.local", "key", [1])
     manager.connect()
     assert manager.playing_paths(manager.get_active_sessions()) == {silo.episode_path}
+
+
+def test_silo_backup_scan_ignores_plexcache_backups(tmp_path):
+    from core.file_operations import PlexcachedRestorer, is_sidecar_candidate
+
+    legacy = tmp_path / "Previous.mkv.plexcached"
+    silo = tmp_path / "Current.mkv.silocached"
+    legacy.touch()
+    silo.touch()
+
+    assert PlexcachedRestorer([str(tmp_path)]).find_plexcached_files() == [str(silo)]
+    assert not is_sidecar_candidate(legacy.name)
+    assert not is_sidecar_candidate(silo.name)

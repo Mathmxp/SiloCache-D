@@ -20,20 +20,20 @@ from core.media_grouping import group_ordered
 
 
 def _strip_plexcached(path: str) -> str:
-    """Safely strip .plexcached suffix from a path.
+    """Safely strip .silocached suffix from a path.
 
     Returns the original path (with file extension intact).
     Raises ValueError if the result would have no file extension at all,
-    which indicates a malformed .plexcached file (e.g., 'MovieName.plexcached'
-    instead of 'MovieName.mkv.plexcached').
+    which indicates a malformed .silocached file (e.g., 'MovieName.silocached'
+    instead of 'MovieName.mkv.silocached').
     """
     if not path.endswith(PLEXCACHED_EXTENSION):
-        raise ValueError(f"Not a .plexcached file: {path}")
+        raise ValueError(f"Not a .silocached file: {path}")
     original = path[:-len(PLEXCACHED_EXTENSION)]
     _, ext = os.path.splitext(original)
     if not ext:
         raise ValueError(
-            f"Malformed .plexcached file (no file extension): {os.path.basename(path)}"
+            f"Malformed .silocached file (no file extension): {os.path.basename(path)}"
         )
     return original
 
@@ -57,7 +57,7 @@ class UntrackedFile:
 
 @dataclass
 class OrphanedBackup:
-    """.plexcached file on array with no corresponding cache file or redundant backup"""
+    """.silocached file on array with no corresponding cache file or redundant backup"""
     plexcached_path: str
     original_filename: str
     size: int
@@ -67,8 +67,8 @@ class OrphanedBackup:
     # "orphaned" = no cache file AND no original on array (needs restore or delete)
     # "redundant" = no cache file BUT original exists on array (safe to delete)
     # "superseded" = old backup replaced by upgraded version on cache (safe to delete after review)
-    # "malformed" = .plexcached without valid media extension (delete only — cannot restore)
-    # "repairable" = malformed .plexcached with a media sibling (can be auto-repaired by adding extension)
+    # "malformed" = .silocached without valid media extension (delete only — cannot restore)
+    # "repairable" = malformed .silocached with a media sibling (can be auto-repaired by adding extension)
     replacement_file: Optional[str] = None  # Path to the replacement file (for superseded backups)
     repair_path: Optional[str] = None  # Target path after repair (for repairable backups)
 
@@ -76,7 +76,7 @@ class OrphanedBackup:
 @dataclass
 class ExtensionlessFile:
     """File without media extension found alongside its media counterpart.
-    Likely created by a malformed .plexcached restore that stripped the extension."""
+    Likely created by a malformed .silocached restore that stripped the extension."""
     file_path: str
     filename: str
     size: int
@@ -636,12 +636,12 @@ class MaintenanceService:
         return len(files), format_bytes(sum(f.size for f in files)), labels
 
     def _check_plexcached_backup(self, cache_file: str) -> tuple:
-        """Check if a .plexcached backup exists on array for a cache file"""
+        """Check if a .silocached backup exists on array for a cache file"""
         array_file = self._cache_to_array_path(cache_file)
         if not array_file:
             return False, None
 
-        plexcached_file = array_file + ".plexcached"
+        plexcached_file = array_file + ".silocached"
         return os.path.exists(plexcached_file), plexcached_file
 
     def _check_array_duplicate(self, cache_file: str) -> tuple:
@@ -833,7 +833,7 @@ class MaintenanceService:
         total_duration = time.monotonic() - audit_start
         logging.info(
             "run_full_audit: %d cache files, %d untracked, %d duplicates, "
-            "%d orphaned .plexcached in %.2fs",
+            "%d orphaned .silocached in %.2fs",
             len(cache_files), len(results.untracked_files),
             len(results.duplicates), len(results.orphaned_plexcached),
             total_duration,
@@ -849,11 +849,11 @@ class MaintenanceService:
         self,
         cache_files: Optional[Set[str]] = None,
     ) -> Tuple[List[OrphanedBackup], List[ExtensionlessFile], Set[str], Set[str]]:
-        """Find .plexcached files on array that need cleanup, plus extensionless duplicates.
+        """Find .silocached files on array that need cleanup, plus extensionless duplicates.
 
         Walks every array directory exactly once and also returns two sets built
         during the walk so callers (notably ``run_full_audit``) can answer
-        "does this array file exist?" / "does a .plexcached backup exist?"
+        "does this array file exist?" / "does a .silocached backup exist?"
         questions with O(1) lookups instead of per-file ``os.path.exists`` probes.
 
         Args:
@@ -866,9 +866,9 @@ class MaintenanceService:
               1. Backup list with types: "orphaned", "redundant", "superseded",
                  "malformed", "repairable"
               2. Extensionless files with matching media siblings
-              3. ``array_files_set`` — every non-``.plexcached`` file visited on
+              3. ``array_files_set`` — every non-``.silocached`` file visited on
                  the array (full paths)
-              4. ``plexcached_set`` — every ``.plexcached`` file visited on the
+              4. ``plexcached_set`` — every ``.silocached`` file visited on the
                  array (full paths)
         """
         cache_dirs, array_dirs = self._get_paths()
@@ -901,19 +901,19 @@ class MaintenanceService:
                     else:
                         array_files_set.add(full)
                 for f in files:
-                    if f.endswith('.plexcached'):
+                    if f.endswith('.silocached'):
                         plexcached_path = os.path.join(root, f)
                         try:
                             original_name = _strip_plexcached(f)
                         except ValueError:
-                            # Malformed .plexcached (no file extension)
+                            # Malformed .silocached (no file extension)
                             # Check if a sibling file exists — if so, we can repair the backup
-                            # by renaming e.g. "Name.plexcached" → "Name.mkv.plexcached"
+                            # by renaming e.g. "Name.silocached" → "Name.mkv.silocached"
                             #
                             # The sibling may be on the array (file_set) OR on the cache
                             # (cache_files). After Sonarr/Radarr renames, the file typically
-                            # lives on cache while the malformed .plexcached is on the array.
-                            stem = f[:-len(PLEXCACHED_EXTENSION)]  # strip .plexcached
+                            # lives on cache while the malformed .silocached is on the array.
+                            stem = f[:-len(PLEXCACHED_EXTENSION)]  # strip .silocached
                             repair_ext = None
                             # Search for any sibling file that shares this stem
                             for candidate in file_set:
@@ -941,7 +941,7 @@ class MaintenanceService:
                                 # Repairable: media sibling found — can auto-fix by adding extension
                                 repaired_name = stem + repair_ext + PLEXCACHED_EXTENSION
                                 repair_target = os.path.join(root, repaired_name)
-                                logging.info(f"Repairable .plexcached file: {f} → {repaired_name}")
+                                logging.info(f"Repairable .silocached file: {f} → {repaired_name}")
                                 backups_to_cleanup.append(OrphanedBackup(
                                     plexcached_path=plexcached_path,
                                     original_filename=f,
@@ -953,7 +953,7 @@ class MaintenanceService:
                                 ))
                             else:
                                 # Truly malformed — no sibling to infer extension from
-                                logging.warning(f"Malformed .plexcached file (no file extension): {f}")
+                                logging.warning(f"Malformed .silocached file (no file extension): {f}")
                                 backups_to_cleanup.append(OrphanedBackup(
                                     plexcached_path=plexcached_path,
                                     original_filename=f,
@@ -978,7 +978,7 @@ class MaintenanceService:
                         original_exists = os.path.exists(original_array_path)
 
                         if original_exists:
-                            # Redundant backup: original was restored but .plexcached not cleaned up
+                            # Redundant backup: original was restored but .silocached not cleaned up
                             # Safe to delete - the original file is already on the array
                             try:
                                 size = os.path.getsize(plexcached_path)
@@ -1030,7 +1030,7 @@ class MaintenanceService:
                                 ))
                     else:
                         # Check for extensionless files with matching media siblings
-                        # (created by malformed .plexcached restores that stripped the extension)
+                        # (created by malformed .silocached restores that stripped the extension)
                         _, ext = os.path.splitext(f)
                         if ext.lower() not in VIDEO_EXTENSIONS:
                             for media_ext in VIDEO_EXTENSIONS:
@@ -1063,13 +1063,13 @@ class MaintenanceService:
 
     def _find_replacement_file(self, original_name: str, cache_directory: str,
                                cache_files: Set[str]) -> Optional[str]:
-        """Check if a replacement file exists for a .plexcached backup.
+        """Check if a replacement file exists for a .silocached backup.
 
         This detects Sonarr/Radarr upgrades where the old file was replaced
         with a newer/better quality version.
 
         Args:
-            original_name: Original filename (without .plexcached suffix)
+            original_name: Original filename (without .silocached suffix)
             cache_directory: The cache directory where the file would be
             cache_files: Set of all cache files
 
@@ -1152,15 +1152,15 @@ class MaintenanceService:
                             bytes_progress_callback: Optional[Callable] = None,
                             max_workers: int = 1,
                             active_callback: Optional[Callable] = None) -> ActionResult:
-        """Restore orphaned .plexcached files to their original names"""
+        """Restore orphaned .silocached files to their original names"""
         if not paths:
             return ActionResult(success=False, message="No paths provided")
 
         # --- Parallel path ---
         if max_workers > 1 and not dry_run:
             def _restore_worker(plexcached_path: str) -> Tuple[str, bool, Optional[str]]:
-                if not plexcached_path.endswith('.plexcached'):
-                    return (plexcached_path, False, f"Not a .plexcached file: {os.path.basename(plexcached_path)}")
+                if not plexcached_path.endswith('.silocached'):
+                    return (plexcached_path, False, f"Not a .silocached file: {os.path.basename(plexcached_path)}")
                 try:
                     original_path = _strip_plexcached(plexcached_path)
                 except ValueError as e:
@@ -1201,8 +1201,8 @@ class MaintenanceService:
                 break
             if progress_callback:
                 progress_callback(i + 1, len(paths), os.path.basename(plexcached_path))
-            if not plexcached_path.endswith('.plexcached'):
-                errors.append(f"Not a .plexcached file: {os.path.basename(plexcached_path)}")
+            if not plexcached_path.endswith('.silocached'):
+                errors.append(f"Not a .silocached file: {os.path.basename(plexcached_path)}")
                 continue
 
             try:
@@ -1223,7 +1223,7 @@ class MaintenanceService:
                     elif os.path.exists(original_path):
                         # Original exists - just delete the redundant backup
                         os.remove(plexcached_path)
-                        logging.debug(f"Deleted redundant .plexcached (original exists): {plexcached_path}")
+                        logging.debug(f"Deleted redundant .silocached (original exists): {plexcached_path}")
                     else:
                         os.rename(plexcached_path, original_path)
                     affected += 1
@@ -1241,7 +1241,7 @@ class MaintenanceService:
         )
 
     def restore_all_plexcached(self, dry_run: bool = True, orphaned_only: bool = False, **kwargs) -> ActionResult:
-        """Restore all orphaned .plexcached files
+        """Restore all orphaned .silocached files
 
         Args:
             dry_run: If True, only simulate the restore
@@ -1270,17 +1270,17 @@ class MaintenanceService:
                           bytes_progress_callback: Optional[Callable] = None,
                           max_workers: int = 1,
                           active_callback: Optional[Callable] = None) -> ActionResult:
-        """Delete orphaned .plexcached backup files (e.g., when no longer needed)"""
+        """Delete orphaned .silocached backup files (e.g., when no longer needed)"""
         if not paths:
             return ActionResult(success=False, message="No paths provided")
 
         # --- Parallel path ---
         if max_workers > 1 and not dry_run:
             def _delete_worker(plexcached_path: str) -> Tuple[str, bool, Optional[str]]:
-                if not plexcached_path.endswith('.plexcached'):
-                    return (plexcached_path, False, f"Not a .plexcached file: {os.path.basename(plexcached_path)}")
+                if not plexcached_path.endswith('.silocached'):
+                    return (plexcached_path, False, f"Not a .silocached file: {os.path.basename(plexcached_path)}")
                 try:
-                    # lexists: a .plexcached symlink whose target is gone still
+                    # lexists: a .silocached symlink whose target is gone still
                     # counts. os.remove() unlinks the link, never its target.
                     if os.path.lexists(plexcached_path):
                         os.remove(plexcached_path)
@@ -1313,8 +1313,8 @@ class MaintenanceService:
                 break
             if progress_callback:
                 progress_callback(i + 1, len(paths), os.path.basename(plexcached_path))
-            if not plexcached_path.endswith('.plexcached'):
-                errors.append(f"Not a .plexcached file: {os.path.basename(plexcached_path)}")
+            if not plexcached_path.endswith('.silocached'):
+                errors.append(f"Not a .silocached file: {os.path.basename(plexcached_path)}")
                 continue
 
             if dry_run:
@@ -1340,7 +1340,7 @@ class MaintenanceService:
         )
 
     def delete_all_plexcached(self, dry_run: bool = True, **kwargs) -> ActionResult:
-        """Delete all orphaned .plexcached files"""
+        """Delete all orphaned .silocached files"""
         orphaned, _, _, _ = self._get_orphaned_plexcached()
         paths = [o.plexcached_path for o in orphaned]
         return self.delete_plexcached(paths, dry_run, **kwargs)
@@ -1351,12 +1351,12 @@ class MaintenanceService:
                           bytes_progress_callback: Optional[Callable] = None,
                           max_workers: int = 1,
                           active_callback: Optional[Callable] = None) -> ActionResult:
-        """Repair malformed .plexcached files by adding the missing media extension.
+        """Repair malformed .silocached files by adding the missing media extension.
 
-        Sonarr/Radarr renames treat .plexcached as the file extension, turning
-        e.g. OldName.mkv.plexcached into NewName.plexcached (dropping .mkv).
+        Sonarr/Radarr renames treat .silocached as the file extension, turning
+        e.g. OldName.mkv.silocached into NewName.silocached (dropping .mkv).
         When a media sibling exists (NewName.mkv), we can repair the backup by
-        renaming NewName.plexcached → NewName.mkv.plexcached.
+        renaming NewName.silocached → NewName.mkv.silocached.
         """
         if not paths:
             return ActionResult(success=False, message="No paths provided")
@@ -1379,8 +1379,8 @@ class MaintenanceService:
             if progress_callback:
                 progress_callback(i + 1, len(paths), os.path.basename(plexcached_path))
 
-            if not plexcached_path.endswith('.plexcached'):
-                errors.append(f"Not a .plexcached file: {os.path.basename(plexcached_path)}")
+            if not plexcached_path.endswith('.silocached'):
+                errors.append(f"Not a .silocached file: {os.path.basename(plexcached_path)}")
                 continue
 
             repair_target = repair_map.get(plexcached_path)
@@ -1389,7 +1389,7 @@ class MaintenanceService:
                 continue
 
             # Verify the media sibling still exists (on array or cache)
-            # repair_target = "Name.mkv.plexcached", sibling = "Name.mkv"
+            # repair_target = "Name.mkv.silocached", sibling = "Name.mkv"
             array_sibling = repair_target[:-len(PLEXCACHED_EXTENSION)]
             cache_sibling = self._array_to_cache_path(array_sibling)
 
@@ -1421,7 +1421,7 @@ class MaintenanceService:
         )
 
     def repair_all_plexcached(self, dry_run: bool = True, **kwargs) -> ActionResult:
-        """Repair all repairable .plexcached files"""
+        """Repair all repairable .silocached files"""
         backups, _, _, _ = self._get_orphaned_plexcached()
         repairable = [b for b in backups if b.backup_type == "repairable"]
         paths = [b.plexcached_path for b in repairable]
@@ -1433,7 +1433,7 @@ class MaintenanceService:
                                    bytes_progress_callback: Optional[Callable] = None,
                                    max_workers: int = 1,
                                    active_callback: Optional[Callable] = None) -> ActionResult:
-        """Delete extensionless duplicate files (from malformed .plexcached restores).
+        """Delete extensionless duplicate files (from malformed .silocached restores).
 
         Safety: Only deletes files that have no media extension AND have a matching
         media file sibling in the same directory.
@@ -1504,7 +1504,7 @@ class MaintenanceService:
                         bytes_progress_callback: Optional[Callable] = None,
                         max_workers: int = 1,
                         active_callback: Optional[Callable] = None) -> ActionResult:
-        """Fix untracked files that have .plexcached backup - delete cache copy, restore backup"""
+        """Fix untracked files that have .silocached backup - delete cache copy, restore backup"""
         if not paths:
             return ActionResult(success=False, message="No paths provided")
 
@@ -1568,7 +1568,7 @@ class MaintenanceService:
                 affected += 1
             else:
                 try:
-                    # If it's a .plexcached backup, rename it back FIRST (safer order)
+                    # If it's a .silocached backup, rename it back FIRST (safer order)
                     if has_backup and backup_path:
                         try:
                             original_array_path = _strip_plexcached(backup_path)
@@ -1601,7 +1601,7 @@ class MaintenanceService:
     def _array_copy_matches(self, cache_path: str, array_path: str) -> Optional[str]:
         """Return the array-side file identical to the cache copy, if any.
 
-        Checks the same-name array file first, then the .plexcached backup.
+        Checks the same-name array file first, then the .silocached backup.
         Size is the test, as in the caching run's in-place upgrade check: a
         different size means the cache copy is a newer version (Sonarr/Radarr
         upgrade, Tdarr pass) that must not be thrown away.
@@ -1620,7 +1620,7 @@ class MaintenanceService:
         """Return the array-side file that was modified after the cache copy, if any.
 
         Caching keeps the original modification time (copystat on the cache
-        copy, rename for the .plexcached backup), so an untouched pair has
+        copy, rename for the .silocached backup), so an untouched pair has
         matching mtimes and whichever side a tool rewrote is the newer one.
         A newer array copy means the cache copy is stale and must not be
         copied over it.
@@ -1659,7 +1659,7 @@ class MaintenanceService:
                 os.rename(backup_path, array_path)
             elif os.path.exists(backup_path):
                 os.remove(backup_path)
-                logging.debug(f"Deleted redundant .plexcached backup: {backup_path}")
+                logging.debug(f"Deleted redundant .silocached backup: {backup_path}")
             os.remove(cache_path)
             return None
 
@@ -1700,7 +1700,7 @@ class MaintenanceService:
         """Move cache files to array - handles both files with and without backups.
 
         For each file (see ``_sync_one_to_array``):
-        - If the array already holds an identical copy (.plexcached backup or
+        - If the array already holds an identical copy (.silocached backup or
           same-name file of the same size): restore it, delete cache copy
         - If the array copy was modified after the cache copy, the cache copy
           is stale: leave both in place and report it for review
@@ -1875,7 +1875,7 @@ class MaintenanceService:
                             bytes_progress_callback: Optional[Callable] = None,
                             max_workers: int = 1,
                             active_callback: Optional[Callable] = None) -> ActionResult:
-        """Protect cache files by creating .plexcached backup on array and adding to exclude list"""
+        """Protect cache files by creating .silocached backup on array and adding to exclude list"""
         logging.info(f"protect_with_backup called with {len(paths)} paths, dry_run={dry_run}")
 
         if not paths:
@@ -1888,7 +1888,7 @@ class MaintenanceService:
             total_bytes = 0
             for cache_path in paths:
                 array_path = self._cache_to_array_path(cache_path)
-                if array_path and not os.path.exists(array_path + ".plexcached"):
+                if array_path and not os.path.exists(array_path + ".silocached"):
                     try:
                         total_bytes += os.path.getsize(cache_path)
                     except OSError:
@@ -1906,7 +1906,7 @@ class MaintenanceService:
                     if not array_path:
                         return (cache_path, False, f"{os.path.basename(cache_path)}: Unknown path mapping")
 
-                    plexcached_path = array_path + ".plexcached"
+                    plexcached_path = array_path + ".silocached"
 
                     if os.path.exists(plexcached_path):
                         logging.info(f"Backup already exists for {os.path.basename(cache_path)}")
@@ -1977,7 +1977,7 @@ class MaintenanceService:
                 errors.append(f"{os.path.basename(cache_path)}: Unknown path mapping")
                 continue
 
-            plexcached_path = array_path + ".plexcached"
+            plexcached_path = array_path + ".silocached"
             logging.debug(f"Array path: {array_path}, plexcached_path: {plexcached_path}")
 
             if dry_run:
@@ -2051,7 +2051,7 @@ class MaintenanceService:
 
         Resolves the pinned set via PinnedService, skips any files already on
         cache, and copies the rest from the array. When the source is a real
-        array file, it's renamed to ``.plexcached`` as a backup (mirroring the
+        array file, it's renamed to ``.silocached`` as a backup (mirroring the
         normal caching flow). Copied files are added to the exclude list and
         timestamps so the Unraid mover leaves them in place.
 
@@ -2090,7 +2090,7 @@ class MaintenanceService:
                 affected_count=len(missing),
             )
 
-        # Pre-resolve sources (prefer real file, fall back to .plexcached) and total bytes
+        # Pre-resolve sources (prefer real file, fall back to .silocached) and total bytes
         sources: Dict[str, str] = {}
         total_bytes = 0
         for cache_path in missing:
@@ -2100,8 +2100,8 @@ class MaintenanceService:
             candidate = None
             if os.path.exists(array_path):
                 candidate = array_path
-            elif os.path.exists(array_path + ".plexcached"):
-                candidate = array_path + ".plexcached"
+            elif os.path.exists(array_path + ".silocached"):
+                candidate = array_path + ".silocached"
             if candidate:
                 sources[cache_path] = candidate
                 try:
@@ -2126,8 +2126,8 @@ class MaintenanceService:
                     if not source:
                         if os.path.exists(array_path):
                             source = array_path
-                        elif os.path.exists(array_path + ".plexcached"):
-                            source = array_path + ".plexcached"
+                        elif os.path.exists(array_path + ".silocached"):
+                            source = array_path + ".silocached"
                         else:
                             return (cache_path, False, f"{os.path.basename(cache_path)}: Not found on array")
 
@@ -2148,13 +2148,13 @@ class MaintenanceService:
                             pass
                         return (cache_path, False, f"{os.path.basename(cache_path)}: Size mismatch ({src_size} vs {dst_size})")
 
-                    # If source was the real array file, rename to .plexcached as backup
+                    # If source was the real array file, rename to .silocached as backup
                     if source == array_path:
-                        plexcached_path = array_path + ".plexcached"
+                        plexcached_path = array_path + ".silocached"
                         try:
                             os.rename(array_path, plexcached_path)
                         except OSError as e:
-                            logging.warning(f"Could not create .plexcached backup for {os.path.basename(cache_path)}: {e}")
+                            logging.warning(f"Could not create .silocached backup for {os.path.basename(cache_path)}: {e}")
 
                     return (cache_path, True, None)
                 except (IOError, OSError) as e:
@@ -2198,8 +2198,8 @@ class MaintenanceService:
             if not source:
                 if os.path.exists(array_path):
                     source = array_path
-                elif os.path.exists(array_path + ".plexcached"):
-                    source = array_path + ".plexcached"
+                elif os.path.exists(array_path + ".silocached"):
+                    source = array_path + ".silocached"
                 else:
                     errors.append(f"{os.path.basename(cache_path)}: Not found on array")
                     continue
@@ -2234,11 +2234,11 @@ class MaintenanceService:
                     continue
 
                 if source == array_path:
-                    plexcached_path = array_path + ".plexcached"
+                    plexcached_path = array_path + ".silocached"
                     try:
                         os.rename(array_path, plexcached_path)
                     except OSError as e:
-                        logging.warning(f"Could not create .plexcached backup for {os.path.basename(cache_path)}: {e}")
+                        logging.warning(f"Could not create .silocached backup for {os.path.basename(cache_path)}: {e}")
 
                 affected_paths.append(cache_path)
                 logging.info(f"Cached pinned: {os.path.basename(cache_path)}")

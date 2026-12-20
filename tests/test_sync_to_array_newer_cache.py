@@ -3,7 +3,7 @@ Move to Array (MaintenanceService.sync_to_array) must keep the cache copy when
 it differs from what is on the array.
 
 The cache copy is what Sonarr/Radarr, Tdarr or any other tool last wrote, so
-when its size differs from the .plexcached backup or the same-name array file,
+when its size differs from the .silocached backup or the same-name array file,
 it is the newer version. The caching run already treats it that way (in-place
 upgrade in core/file_operations.py); Move to Array must not restore the old
 array version and delete the new one.
@@ -56,10 +56,10 @@ WORKERS = [pytest.param(1, id="sequential"), pytest.param(2, id="parallel")]
 
 @pytest.mark.parametrize("max_workers", WORKERS)
 def test_backup_differs_keeps_cache_version(tmp_path, max_workers):
-    """A .plexcached backup older than the cache copy must not be restored over it."""
+    """A .silocached backup older than the cache copy must not be restored over it."""
     svc, cache_root, array_root = _make_service(tmp_path)
     cache_file = cache_root / "Film (2020)" / "Film.mkv"
-    backup = array_root / "Film (2020)" / "Film.mkv.plexcached"
+    backup = array_root / "Film (2020)" / "Film.mkv.silocached"
     _write(cache_file, NEW)
     _write(backup, OLD)
 
@@ -93,7 +93,7 @@ def test_backup_same_size_renames_without_copy(tmp_path, max_workers):
     """Identical backup: the existing fast path (rename back, drop cache) still applies."""
     svc, cache_root, array_root = _make_service(tmp_path)
     cache_file = cache_root / "Film (2020)" / "Film.mkv"
-    backup = array_root / "Film (2020)" / "Film.mkv.plexcached"
+    backup = array_root / "Film (2020)" / "Film.mkv.silocached"
     _write(cache_file, NEW)
     _write(backup, NEW)
 
@@ -149,7 +149,7 @@ def _set_mtime(path, seconds):
 def test_newer_array_copy_is_left_alone(tmp_path, max_workers, array_side):
     svc, cache_root, array_root = _make_service(tmp_path)
     cache_file = cache_root / "Film (2020)" / "Film.mkv"
-    name = "Film.mkv" if array_side == "same-name" else "Film.mkv.plexcached"
+    name = "Film.mkv" if array_side == "same-name" else "Film.mkv.silocached"
     array_side_file = array_root / "Film (2020)" / name
     _write(cache_file, STALE_CACHE)
     _write(array_side_file, PROCESSED_ARRAY)
@@ -191,7 +191,7 @@ def test_matching_mtimes_keep_the_cache_version(tmp_path, max_workers, array_off
     """A tool that keeps the original mtime gives no signal; the cache copy wins as in #222."""
     svc, cache_root, array_root = _make_service(tmp_path)
     cache_file = cache_root / "Film.mkv"
-    backup = array_root / "Film.mkv.plexcached"
+    backup = array_root / "Film.mkv.silocached"
     _write(cache_file, NEW)
     _write(backup, OLD)
     _set_mtime(cache_file, BASE_TIME)

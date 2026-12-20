@@ -195,10 +195,10 @@ def get_released_files():
 
 
 def get_orphaned_plexcached_files():
-    """Find .plexcached files on array that have no corresponding cache file.
+    """Find .silocached files on array that have no corresponding cache file.
 
     These are backup files where:
-    - The .plexcached backup exists on array
+    - The .silocached backup exists on array
     - No corresponding file exists on cache
     - No original (restored) file exists on array
 
@@ -213,9 +213,9 @@ def get_orphaned_plexcached_files():
         for root, dirs, files in os.walk(array_dir):
             dirs[:] = [d for d in dirs if not _should_skip_directory(d)]
             for f in files:
-                if f.endswith('.plexcached'):
+                if f.endswith('.silocached'):
                     plexcached_path = os.path.join(root, f)
-                    original_name = f[:-len('.plexcached')]  # Remove .plexcached suffix
+                    original_name = f[:-len('.silocached')]  # Remove .silocached suffix
                     original_array_path = os.path.join(root, original_name)
 
                     # Find corresponding cache path
@@ -246,12 +246,12 @@ def cache_to_array_path(cache_file):
 
 
 def check_plexcached_backup(cache_file):
-    """Check if a .plexcached backup exists on array for a cache file."""
+    """Check if a .silocached backup exists on array for a cache file."""
     array_file = cache_to_array_path(cache_file)
     if not array_file:
         return False, None
 
-    plexcached_file = array_file + ".plexcached"
+    plexcached_file = array_file + ".silocached"
     return os.path.exists(plexcached_file), plexcached_file
 
 
@@ -345,14 +345,14 @@ def get_orphaned_files_by_backup_status():
 
 def fix_with_backup(dry_run=True):
     """
-    Fix files that have .plexcached backup on array.
+    Fix files that have .silocached backup on array.
     - Delete the cache copy
-    - Rename .plexcached back to original filename
+    - Rename .silocached back to original filename
     """
     has_backup, _ = get_orphaned_files_by_backup_status()
 
     if not has_backup:
-        print("No files found with .plexcached backup to fix.")
+        print("No files found with .silocached backup to fix.")
         return
 
     print(f"\n{'[DRY RUN] ' if dry_run else ''}Fixing {len(has_backup)} files with backup:")
@@ -360,10 +360,10 @@ def fix_with_backup(dry_run=True):
     for cache_path, backup_or_array_path in has_backup:
         filename = os.path.basename(cache_path)
 
-        # Determine if this is a .plexcached backup or a duplicate
-        if backup_or_array_path.endswith('.plexcached'):
-            # It's a .plexcached backup - need to rename it
-            original_array_path = backup_or_array_path[:-len('.plexcached')]  # Remove .plexcached suffix
+        # Determine if this is a .silocached backup or a duplicate
+        if backup_or_array_path.endswith('.silocached'):
+            # It's a .silocached backup - need to rename it
+            original_array_path = backup_or_array_path[:-len('.silocached')]  # Remove .silocached suffix
             action = "restore backup"
         else:
             # It's a duplicate - array already has the file
@@ -374,8 +374,8 @@ def fix_with_backup(dry_run=True):
             print(f"  Would {action}: {filename}")
         else:
             try:
-                # If it was a .plexcached backup, rename it back FIRST (safer order)
-                if backup_or_array_path.endswith('.plexcached'):
+                # If it was a .silocached backup, rename it back FIRST (safer order)
+                if backup_or_array_path.endswith('.silocached'):
                     os.rename(backup_or_array_path, original_array_path)
                     print(f"  Restored backup: {os.path.basename(original_array_path)}")
 
@@ -575,16 +575,16 @@ def clean_timestamps(dry_run=True):
 
 def restore_plexcached(dry_run=True):
     """
-    Restore orphaned .plexcached files on array to their original names.
+    Restore orphaned .silocached files on array to their original names.
     These are backup files where the cache copy was deleted without restoration.
     """
     orphaned = get_orphaned_plexcached_files()
 
     if not orphaned:
-        print("No orphaned .plexcached files found on array.")
+        print("No orphaned .silocached files found on array.")
         return
 
-    print(f"\n{'[DRY RUN] ' if dry_run else ''}Restoring {len(orphaned)} orphaned .plexcached files:")
+    print(f"\n{'[DRY RUN] ' if dry_run else ''}Restoring {len(orphaned)} orphaned .silocached files:")
 
     for plexcached_path, original_path in sorted(orphaned):
         filename = os.path.basename(original_path)
@@ -633,7 +633,7 @@ def main():
     print(f"\n🔴 ON CACHE but NOT in exclude list ({len(on_cache_not_in_exclude)}):")
     print("   (These files will be moved by Unraid mover!)")
 
-    # Check which have .plexcached backups
+    # Check which have .silocached backups
     has_backup = []
     no_backup = []
     for f in on_cache_not_in_exclude:
@@ -644,14 +644,14 @@ def main():
             no_backup.append(f)
 
     if has_backup:
-        print(f"\n   ✅ WITH .plexcached backup ({len(has_backup)}) - safe to delete cache copy:")
+        print(f"\n   ✅ WITH .silocached backup ({len(has_backup)}) - safe to delete cache copy:")
         for f in sorted(has_backup)[:10]:
             print(f"      - {os.path.basename(f)}")
         if len(has_backup) > 10:
             print(f"      ... and {len(has_backup) - 10} more")
 
     if no_backup:
-        print(f"\n   ⚠️  NO .plexcached backup ({len(no_backup)}) - need to sync to array:")
+        print(f"\n   ⚠️  NO .silocached backup ({len(no_backup)}) - need to sync to array:")
         print("      (These are likely new downloads from Radarr/Sonarr that went directly to cache)")
         for f in sorted(no_backup)[:10]:
             print(f"      - {os.path.basename(f)}")
@@ -694,9 +694,9 @@ def main():
     else:
         print("   None - all good!")
 
-    # Orphaned .plexcached files on array (no cache copy, not restored)
+    # Orphaned .silocached files on array (no cache copy, not restored)
     orphaned_plexcached = get_orphaned_plexcached_files()
-    print(f"\n🔴 Orphaned .plexcached on array ({len(orphaned_plexcached)}):")
+    print(f"\n🔴 Orphaned .silocached on array ({len(orphaned_plexcached)}):")
     print("   (Backup files with no cache copy - need to restore to original name)")
     if orphaned_plexcached:
         for plexcached_path, original_path in sorted(orphaned_plexcached)[:10]:
@@ -717,7 +717,7 @@ def main():
         print("\n✅ All cache files are properly tracked in exclude list.")
 
     if orphaned_plexcached:
-        print(f"\n⚠️  WARNING: {len(orphaned_plexcached)} orphaned .plexcached files on array!")
+        print(f"\n⚠️  WARNING: {len(orphaned_plexcached)} orphaned .silocached files on array!")
         print("   Use --restore-plexcached to rename them back to original filenames.")
 
     # Only show fix options if there are issues to fix
@@ -730,7 +730,7 @@ def main():
         print("=" * 80)
 
         if has_backup:
-            print(f"\nFor {len(has_backup)} files WITH .plexcached backup:")
+            print(f"\nFor {len(has_backup)} files WITH .silocached backup:")
             print("  --fix-with-backup          Dry run (preview)")
             print("  --fix-with-backup --execute   Apply changes")
 
@@ -755,7 +755,7 @@ def main():
             print("  --clean-timestamps --execute  Apply changes")
 
         if orphaned_plexcached:
-            print(f"\nTo restore {len(orphaned_plexcached)} orphaned .plexcached files on array:")
+            print(f"\nTo restore {len(orphaned_plexcached)} orphaned .silocached files on array:")
             print("  --restore-plexcached       Dry run (preview)")
             print("  --restore-plexcached --execute  Apply changes")
 
@@ -772,8 +772,8 @@ Audit (default):
   python3 audit_cache.py              Run audit and show discrepancies
 
 Fix Options (use with --execute to apply):
-  --fix-with-backup    For files WITH .plexcached backup or duplicates:
-                       Delete cache copy, restore .plexcached to original
+  --fix-with-backup    For files WITH .silocached backup or duplicates:
+                       Delete cache copy, restore .silocached to original
 
   --add-to-exclude     Add all orphaned cache files to exclude list
                        (protects them from Unraid mover)
@@ -787,16 +787,16 @@ Fix Options (use with --execute to apply):
   --clean-timestamps   Remove stale entries from timestamps file
                        (files listed but no longer on cache)
 
-  --restore-plexcached Restore orphaned .plexcached files on array
+  --restore-plexcached Restore orphaned .silocached files on array
                        (backups with no cache copy - rename to original)
 
   --execute            Actually apply changes (without this, shows dry run)
 
 Diagnostic Options:
-  --find-malformed     Find .plexcached files missing their media extension
-                       (e.g., 'movie.plexcached' instead of 'movie.mkv.plexcached')
+  --find-malformed     Find .silocached files missing their media extension
+                       (e.g., 'movie.silocached' instead of 'movie.mkv.silocached')
 
-  --fix-malformed      Fix malformed .plexcached files by adding correct extension
+  --fix-malformed      Fix malformed .silocached files by adding correct extension
                        Detects extension from cache file, or use --default-ext
                        Example: --fix-malformed --default-ext .mkv --execute
 
@@ -814,9 +814,9 @@ Examples:
   python3 audit_cache.py --clean-exclude --execute     # Remove stale exclude entries
   python3 audit_cache.py --clean-timestamps       # Dry run - show stale timestamp entries
   python3 audit_cache.py --clean-timestamps --execute  # Remove stale timestamp entries
-  python3 audit_cache.py --restore-plexcached     # Dry run - show orphaned .plexcached files
-  python3 audit_cache.py --restore-plexcached --execute  # Restore orphaned .plexcached files
-  python3 audit_cache.py --find-malformed         # Find .plexcached files missing media extension
+  python3 audit_cache.py --restore-plexcached     # Dry run - show orphaned .silocached files
+  python3 audit_cache.py --restore-plexcached --execute  # Restore orphaned .silocached files
+  python3 audit_cache.py --find-malformed         # Find .silocached files missing media extension
   python3 audit_cache.py --fix-malformed          # Dry run - show what would be fixed
   python3 audit_cache.py --fix-malformed --execute  # Fix files (auto-detect extension)
   python3 audit_cache.py --fix-malformed --default-ext .mkv --execute  # Fix with default ext
@@ -824,12 +824,12 @@ Examples:
 
 
 def find_malformed_plexcached():
-    """Find .plexcached files that are missing their original media extension.
+    """Find .silocached files that are missing their original media extension.
 
-    Properly named: movie.mkv.plexcached, episode.mp4.plexcached
-    Malformed: movie.plexcached (missing .mkv), episode.plexcached (missing .mp4)
+    Properly named: movie.mkv.silocached, episode.mp4.silocached
+    Malformed: movie.silocached (missing .mkv), episode.silocached (missing .mp4)
 
-    This helps diagnose a bug where .plexcached files were created without
+    This helps diagnose a bug where .silocached files were created without
     preserving the original file extension.
     """
     # Settings already loaded on module import
@@ -837,10 +837,10 @@ def find_malformed_plexcached():
     # MEDIA_EXTENSIONS imported from core.file_operations
 
     print("\n" + "=" * 80)
-    print("SCANNING FOR MALFORMED .plexcached FILES")
+    print("SCANNING FOR MALFORMED .silocached FILES")
     print("=" * 80)
-    print("\nLooking for .plexcached files missing their original media extension...")
-    print("(e.g., 'movie.plexcached' instead of 'movie.mkv.plexcached')\n")
+    print("\nLooking for .silocached files missing their original media extension...")
+    print("(e.g., 'movie.silocached' instead of 'movie.mkv.silocached')\n")
 
     malformed = []
     total_scanned = 0
@@ -855,10 +855,10 @@ def find_malformed_plexcached():
         for root, dirs, files in os.walk(array_dir):
             dirs[:] = [d for d in dirs if not _should_skip_directory(d)]
             for f in files:
-                if f.endswith('.plexcached'):
+                if f.endswith('.silocached'):
                     total_scanned += 1
-                    # Get the name without .plexcached suffix
-                    base_name = f[:-len('.plexcached')]  # Remove '.plexcached'
+                    # Get the name without .silocached suffix
+                    base_name = f[:-len('.silocached')]  # Remove '.silocached'
 
                     # Check if it has any file extension
                     _, ext = os.path.splitext(base_name)
@@ -909,7 +909,7 @@ def find_malformed_plexcached():
                             'cache_file': cache_file_path
                         })
 
-    print(f"\nScanned {total_scanned} .plexcached files")
+    print(f"\nScanned {total_scanned} .silocached files")
     print("=" * 80)
 
     if malformed:
@@ -917,7 +917,7 @@ def find_malformed_plexcached():
         fixable = [m for m in malformed if m['detected_ext']]
         unfixable = [m for m in malformed if not m['detected_ext']]
 
-        print(f"\n⚠️  FOUND {len(malformed)} MALFORMED .plexcached FILES:\n")
+        print(f"\n⚠️  FOUND {len(malformed)} MALFORMED .silocached FILES:\n")
 
         if fixable:
             print(f"  ✅ {len(fixable)} can be auto-fixed (extension detected from cache file)")
@@ -931,7 +931,7 @@ def find_malformed_plexcached():
             print(f"  Base: {item['base_name']} (missing extension!)")
             if item['detected_ext']:
                 print(f"  Detected: {item['detected_ext']} (from cache file)")
-                print(f"  Fix to: {item['base_name']}{item['detected_ext']}.plexcached")
+                print(f"  Fix to: {item['base_name']}{item['detected_ext']}.silocached")
             else:
                 print(f"  Detected: UNKNOWN (no cache file found)")
             print(f"  Size: {item['size']}")
@@ -953,19 +953,19 @@ To fix the {len(fixable)} file(s) with detected extensions:
         if unfixable:
             print(f"""
 For the {len(unfixable)} file(s) without detected extensions, manually rename:
-  mv 'episode.plexcached' 'episode.mkv.plexcached'
+  mv 'episode.silocached' 'episode.mkv.silocached'
 
 Or specify a default extension:
   python3 audit_cache.py --fix-malformed --default-ext .mkv --execute
 """)
     else:
-        print("\n✅ No malformed .plexcached files found - all files have proper extensions!")
+        print("\n✅ No malformed .silocached files found - all files have proper extensions!")
 
     return malformed
 
 
 def fix_malformed_plexcached(dry_run=True, default_ext=None):
-    """Fix malformed .plexcached files by renaming them with the correct extension.
+    """Fix malformed .silocached files by renaming them with the correct extension.
 
     Args:
         dry_run: If True, only show what would be done without making changes.
@@ -984,7 +984,7 @@ def fix_malformed_plexcached(dry_run=True, default_ext=None):
         return
 
     print("\n" + "=" * 80)
-    print("FIXING MALFORMED .plexcached FILES" + (" (DRY RUN)" if dry_run else ""))
+    print("FIXING MALFORMED .silocached FILES" + (" (DRY RUN)" if dry_run else ""))
     print("=" * 80)
 
     fixed = 0
@@ -997,8 +997,8 @@ def fix_malformed_plexcached(dry_run=True, default_ext=None):
             continue
 
         old_path = item['path']
-        # Insert extension before .plexcached
-        new_filename = f"{item['base_name']}{ext}.plexcached"
+        # Insert extension before .silocached
+        new_filename = f"{item['base_name']}{ext}.silocached"
         new_path = os.path.join(os.path.dirname(old_path), new_filename)
 
         source = "detected" if item['detected_ext'] else "default"

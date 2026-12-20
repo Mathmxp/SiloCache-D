@@ -51,7 +51,7 @@ SiloCache-D automatically caches your frequently-accessed Silo media (OnDeck and
 |---------------|-----------|------|-------------|
 | `/config` | `/mnt/user/appdata/silocache-d` | rw | Config, data, logs, exclude file |
 | `/mnt/cache` | `/mnt/cache` | rw | Your cache drive (destination for cached files) |
-| `/mnt/user0` | `/mnt/user0` | rw | Array-only view (for .plexcached backups) |
+| `/mnt/user0` | `/mnt/user0` | rw | Array-only view (for .silocached backups) |
 | `/mnt/user` | `/mnt/user` | rw | Merged share (source for caching operations) |
 
 **Important**:
@@ -73,7 +73,7 @@ SiloCache-D automatically caches your frequently-accessed Silo media (OnDeck and
 
 - **Silo Path**: The path Silo reports for your media (check Silo library settings)
 - **Cache Path**: Where the file lives on your cache drive (inside the container)
-- **Array Path**: Where the `.plexcached` backup lives on the array (inside the container)
+- **Array Path**: Where the `.silocached` backup lives on the array (inside the container)
 - **Host Cache Path**: The actual host path for the mover exclude file (only needed if different from Cache Path)
 
 ### Optional Volume Mappings (Unraid Notifications)
@@ -292,7 +292,7 @@ docker exec silocache-d python3 silocache.py --show-priorities
 2. On Unraid 7.2.1 or later, confirm the built-in **Mover schedule** is Disabled
 3. Check the exclude file exists: `/mnt/user/appdata/silocache-d/unraid_mover_exclusions.txt`
 4. Verify the file contains your cached media paths
-5. Files the mover already moved back are left next to their `.plexcached` backups. **Maintenance** lists those backups as redundant so you can remove them, and the next run caches the files again.
+5. Files the mover already moved back are left next to their `.silocached` backups. **Maintenance** lists those backups as redundant so you can remove them, and the next run caches the files again.
 
 ### Permission Issues / "Path not writable" Error
 

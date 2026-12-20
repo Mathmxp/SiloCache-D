@@ -2,7 +2,7 @@
 Comprehensive pytest-based tests for eviction safety in _run_smart_eviction().
 
 Tests the eviction logic in core/app.py method _run_smart_eviction(), which handles:
-1. Exact .plexcached backup exists -> rename back, delete cache
+1. Exact .silocached backup exists -> rename back, delete cache
 2. Upgrade scenario (different filename backup via media identity) -> copy to array-direct, delete old backup
 3. No backup at all -> copy cache to array-direct, verify, then delete cache
 4. FUSE protection -> always use /mnt/user0/ not /mnt/user/ for existence checks
@@ -156,14 +156,14 @@ def _write_file(path, size_bytes=1024):
 
 
 class TestEvictionWithPlexcachedBackup:
-    """Test eviction when .plexcached backup exists (happy path)."""
+    """Test eviction when .silocached backup exists (happy path)."""
 
     def test_exact_plexcached_exists_renames_and_deletes_cache(self, tmp_path, eviction_dirs):
-        """When exact .plexcached exists, rename it back and delete cache."""
+        """When exact .silocached exists, rename it back and delete cache."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "Movie.mkv")
         array_file = str(eviction_dirs["user"] / "Movie.mkv")
-        plexcached_file = array_file + ".plexcached"
+        plexcached_file = array_file + ".silocached"
 
         _write_file(cache_file, size_bytes=2048)
         _write_file(plexcached_file, size_bytes=2048)
@@ -186,9 +186,9 @@ class TestEvictionWithPlexcachedBackup:
 
             evicted, freed = app._run_smart_eviction()
 
-        # .plexcached should have been renamed to the original array_file
+        # .silocached should have been renamed to the original array_file
         assert os.path.exists(array_file), "Backup should be renamed back to original"
-        assert not os.path.exists(plexcached_file), ".plexcached should be gone after rename"
+        assert not os.path.exists(plexcached_file), ".silocached should be gone after rename"
         # Cache file should be deleted
         assert not os.path.exists(cache_file), "Cache file should be deleted after eviction"
         assert evicted == 1
@@ -199,7 +199,7 @@ class TestEvictionWithPlexcachedBackup:
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "Movie2.mkv")
         array_file = str(eviction_dirs["user"] / "Movie2.mkv")
-        plexcached_file = array_file + ".plexcached"
+        plexcached_file = array_file + ".silocached"
 
         _write_file(cache_file, size_bytes=512)
         _write_file(plexcached_file, size_bytes=512)
@@ -235,7 +235,7 @@ class TestEvictionUpgradeScenario:
         # New upgraded file on cache
         cache_file = str(eviction_dirs["cache"] / "Movie [HEVC-1080p].mkv")
         # Old backup on array with different quality tag
-        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.plexcached")
+        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.silocached")
 
         _write_file(cache_file, size_bytes=4096)
         _write_file(old_plexcached, size_bytes=2048)
@@ -275,7 +275,7 @@ class TestEvictionUpgradeScenario:
         assert os.path.getsize(expected_array_direct) == 4096
 
         # Old plexcached should be deleted (only AFTER copy verified)
-        assert not os.path.exists(old_plexcached), "Old .plexcached should be deleted after verified copy"
+        assert not os.path.exists(old_plexcached), "Old .silocached should be deleted after verified copy"
 
         # Cache file should be deleted
         assert not os.path.exists(cache_file), "Cache file should be deleted after eviction"
@@ -285,7 +285,7 @@ class TestEvictionUpgradeScenario:
         """Size mismatch after copy must prevent eviction."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "Movie [HEVC-1080p].mkv")
-        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.plexcached")
+        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.silocached")
 
         _write_file(cache_file, size_bytes=4096)
         _write_file(old_plexcached, size_bytes=2048)
@@ -334,7 +334,7 @@ class TestEvictionUpgradeScenario:
         """Failed copy is cleaned up on size mismatch."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "Movie [HEVC-1080p].mkv")
-        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.plexcached")
+        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.silocached")
 
         _write_file(cache_file, size_bytes=4096)
         _write_file(old_plexcached, size_bytes=2048)
@@ -377,7 +377,7 @@ class TestEvictionUpgradeScenario:
         """OSError during copy must skip eviction (no deletion)."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "Movie [HEVC-1080p].mkv")
-        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.plexcached")
+        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.silocached")
 
         _write_file(cache_file, size_bytes=4096)
         _write_file(old_plexcached, size_bytes=2048)
@@ -414,10 +414,10 @@ class TestEvictionUpgradeScenario:
         assert freed == 0
 
     def test_upgrade_deletes_old_plexcached_only_after_confirmed(self, tmp_path, eviction_dirs):
-        """Old .plexcached only deleted after array copy verified."""
+        """Old .silocached only deleted after array copy verified."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "Movie [HEVC-1080p].mkv")
-        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.plexcached")
+        old_plexcached = str(eviction_dirs["user"] / "Movie [WEBDL-720p].mkv.silocached")
 
         _write_file(cache_file, size_bytes=4096)
         _write_file(old_plexcached, size_bytes=2048)
@@ -471,7 +471,7 @@ class TestEvictionUpgradeScenario:
         assert len(copy_indices) > 0, "A copy operation must have occurred"
         assert len(old_backup_remove_indices) > 0, "Old backup must be removed"
         assert copy_indices[0] < old_backup_remove_indices[0], \
-            "Copy to array must happen BEFORE deleting old .plexcached backup"
+            "Copy to array must happen BEFORE deleting old .silocached backup"
 
 
 class TestEvictionNoBackup:
@@ -853,7 +853,7 @@ class TestEvictionArrayRestoredGuard:
         """Cache deletion ONLY happens when array_restored is True."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "Deletable.mkv")
-        plexcached_file = str(eviction_dirs["user"] / "Deletable.mkv.plexcached")
+        plexcached_file = str(eviction_dirs["user"] / "Deletable.mkv.silocached")
 
         _write_file(cache_file, size_bytes=2048)
         _write_file(plexcached_file, size_bytes=2048)
@@ -908,7 +908,7 @@ class TestEvictionFilterAgainstMediaToCache:
         mapping = _make_path_mapping(eviction_dirs)
         cache_file_1 = str(eviction_dirs["cache"] / "WillBeRecached.mkv")
         cache_file_2 = str(eviction_dirs["cache"] / "WontBeRecached.mkv")
-        plexcached_2 = str(eviction_dirs["user"] / "WontBeRecached.mkv.plexcached")
+        plexcached_2 = str(eviction_dirs["user"] / "WontBeRecached.mkv.silocached")
 
         _write_file(cache_file_1, size_bytes=4096)
         _write_file(cache_file_2, size_bytes=4096)
@@ -988,7 +988,7 @@ class TestEvictionHardlinkHandling:
         """If os.stat fails on cache file during hardlink check, should skip (not crash)."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "StatFail.mkv")
-        plexcached = str(eviction_dirs["user"] / "StatFail.mkv.plexcached")
+        plexcached = str(eviction_dirs["user"] / "StatFail.mkv.silocached")
 
         _write_file(cache_file, size_bytes=1024)
         _write_file(plexcached, size_bytes=1024)
@@ -1045,7 +1045,7 @@ class TestEvictionModeDisabled:
         """Dry run mode should not move or delete any files."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "DryRun.mkv")
-        plexcached = str(eviction_dirs["user"] / "DryRun.mkv.plexcached")
+        plexcached = str(eviction_dirs["user"] / "DryRun.mkv.silocached")
 
         _write_file(cache_file, size_bytes=4096)
         _write_file(plexcached, size_bytes=4096)
@@ -1111,7 +1111,7 @@ class TestEvictionLegacyPathMode:
         cache_file = str(eviction_dirs["cache"] / "Legacy.mkv")
         # Legacy mode: array_path = cache_path.replace(cache_dir, real_source)
         array_file = str(eviction_dirs["user"] / "Legacy.mkv")
-        plexcached_file = array_file + ".plexcached"
+        plexcached_file = array_file + ".silocached"
 
         _write_file(cache_file, size_bytes=2048)
         _write_file(plexcached_file, size_bytes=2048)
@@ -1131,7 +1131,7 @@ class TestEvictionLegacyPathMode:
             mock_disk_usage.return_value = MagicMock(used=95 * 1024**3)
             evicted, freed = app._run_smart_eviction()
 
-        assert os.path.exists(array_file), "Legacy mode should rename .plexcached to original"
+        assert os.path.exists(array_file), "Legacy mode should rename .silocached to original"
         assert not os.path.exists(cache_file), "Cache should be deleted after successful eviction"
         assert evicted == 1
 
@@ -1146,7 +1146,7 @@ class TestEvictionMultipleCandidates:
         cache_file_1 = str(eviction_dirs["cache"] / "Fail.mkv")
         # File 2: will succeed (has backup)
         cache_file_2 = str(eviction_dirs["cache"] / "Succeed.mkv")
-        plexcached_2 = str(eviction_dirs["user"] / "Succeed.mkv.plexcached")
+        plexcached_2 = str(eviction_dirs["user"] / "Succeed.mkv.silocached")
 
         _write_file(cache_file_1, size_bytes=4096)
         _write_file(cache_file_2, size_bytes=2048)
@@ -1199,7 +1199,7 @@ class TestEvictionFIFOMode:
         """FIFO mode should call _get_fifo_eviction_candidates instead of priority-based."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "FIFO.mkv")
-        plexcached = str(eviction_dirs["user"] / "FIFO.mkv.plexcached")
+        plexcached = str(eviction_dirs["user"] / "FIFO.mkv.silocached")
 
         _write_file(cache_file, size_bytes=1024)
         _write_file(plexcached, size_bytes=1024)
@@ -1233,7 +1233,7 @@ class TestEvictionCleanupTracking:
         """Evicted files should be removed from the exclude list."""
         mapping = _make_path_mapping(eviction_dirs)
         cache_file = str(eviction_dirs["cache"] / "Tracked.mkv")
-        plexcached = str(eviction_dirs["user"] / "Tracked.mkv.plexcached")
+        plexcached = str(eviction_dirs["user"] / "Tracked.mkv.silocached")
 
         _write_file(cache_file, size_bytes=1024)
         _write_file(plexcached, size_bytes=1024)
@@ -1311,7 +1311,7 @@ class TestGetMediaIdentity:
     def test_plexcached_extension_stripped(self):
         from core.file_operations import get_media_identity
 
-        assert get_media_identity("Movie (2020) [WEBDL-720p].mkv.plexcached") == "Movie (2020)"
+        assert get_media_identity("Movie (2020) [WEBDL-720p].mkv.silocached") == "Movie (2020)"
 
     def test_no_quality_tag(self):
         from core.file_operations import get_media_identity
@@ -1326,7 +1326,7 @@ class TestGetMediaIdentity:
 
 
 class TestFindMatchingPlexcached:
-    """Test finding matching .plexcached backups for upgrade scenarios."""
+    """Test finding matching .silocached backups for upgrade scenarios."""
 
     def test_finds_matching_backup(self, tmp_path):
         from core.file_operations import find_matching_plexcached
@@ -1335,7 +1335,7 @@ class TestFindMatchingPlexcached:
         os.makedirs(array_dir)
 
         # Old backup with different quality
-        old_backup = os.path.join(array_dir, "Movie (2020) [WEBDL-720p].mkv.plexcached")
+        old_backup = os.path.join(array_dir, "Movie (2020) [WEBDL-720p].mkv.silocached")
         _write_file(old_backup, size_bytes=100)
 
         # New cache file with upgraded quality
@@ -1360,7 +1360,7 @@ class TestFindMatchingPlexcached:
         os.makedirs(array_dir)
 
         # Backup for a different movie
-        other_backup = os.path.join(array_dir, "Other Movie (2019) [720p].mkv.plexcached")
+        other_backup = os.path.join(array_dir, "Other Movie (2019) [720p].mkv.silocached")
         _write_file(other_backup, size_bytes=100)
 
         result = find_matching_plexcached(array_dir, "Movie (2020)", "/mnt/cache/Movie (2020).mkv")
@@ -1373,7 +1373,7 @@ class TestFindMatchingPlexcached:
         os.makedirs(array_dir)
 
         # Subtitle backup
-        sub_backup = os.path.join(array_dir, "Movie (2020) [720p].srt.plexcached")
+        sub_backup = os.path.join(array_dir, "Movie (2020) [720p].srt.silocached")
         _write_file(sub_backup, size_bytes=50)
 
         # Looking for video match should not return subtitle

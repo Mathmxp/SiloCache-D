@@ -55,7 +55,7 @@ class TestParsePhase:
         assert runner._current_result.current_phase == "moving"
 
     def test_restoring_phase_from_returning(self, runner):
-        runner._parse_phase("10:00:00 - INFO - Returning to array (3 episodes, instant via .plexcached):")
+        runner._parse_phase("10:00:00 - INFO - Returning to array (3 episodes, instant via .silocached):")
         assert runner._current_result.current_phase == "restoring"
 
     def test_restoring_phase_from_copying(self, runner):
@@ -101,7 +101,7 @@ class TestCountExtraction:
         return r
 
     def test_restore_count_from_returning(self, runner):
-        runner._parse_phase("10:00:00 - INFO - Returning to array (3 episodes, instant via .plexcached):")
+        runner._parse_phase("10:00:00 - INFO - Returning to array (3 episodes, instant via .silocached):")
         assert runner._current_result.files_to_restore_total == 3
 
     def test_restore_count_from_copying(self, runner):
@@ -109,7 +109,7 @@ class TestCountExtraction:
         assert runner._current_result.files_to_restore_total == 2
 
     def test_restore_counts_accumulate(self, runner):
-        runner._parse_phase("10:00:00 - INFO - Returning to array (3 episodes, instant via .plexcached):")
+        runner._parse_phase("10:00:00 - INFO - Returning to array (3 episodes, instant via .silocached):")
         runner._parse_phase("10:00:00 - INFO - Copying to array (2 files, 1.5 GB):")
         assert runner._current_result.files_to_restore_total == 5
 

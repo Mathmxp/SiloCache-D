@@ -399,7 +399,7 @@ def restore_plexcached(
     orphaned_only: bool = Form(default=False),
     dry_run: bool = Form(default=True)
 ):
-    """Restore orphaned .plexcached backups"""
+    """Restore orphaned .silocached backups"""
     paths = _get_paths(paths, paths_json)
     service = get_maintenance_service()
 
@@ -448,7 +448,7 @@ def delete_plexcached(
     delete_all: bool = Form(default=False),
     dry_run: bool = Form(default=True)
 ):
-    """Delete orphaned .plexcached backups (when no longer needed)"""
+    """Delete orphaned .silocached backups (when no longer needed)"""
     paths = _get_paths(paths, paths_json)
     service = get_maintenance_service()
 
@@ -494,7 +494,7 @@ def repair_plexcached(
     repair_all: bool = Form(default=False),
     dry_run: bool = Form(default=True)
 ):
-    """Repair malformed .plexcached backups by adding missing media extension"""
+    """Repair malformed .silocached backups by adding missing media extension"""
     paths = _get_paths(paths, paths_json)
     service = get_maintenance_service()
 
@@ -540,7 +540,7 @@ def delete_extensionless(
     delete_all: bool = Form(default=False),
     dry_run: bool = Form(default=True)
 ):
-    """Delete extensionless duplicate files (from malformed .plexcached restores)"""
+    """Delete extensionless duplicate files (from malformed .silocached restores)"""
     paths = _get_paths(paths, paths_json)
     service = get_maintenance_service()
 
@@ -585,7 +585,7 @@ def fix_with_backup(
     paths_json: Optional[str] = Form(default=None),
     dry_run: bool = Form(default=True)
 ):
-    """Fix files that have .plexcached backup"""
+    """Fix files that have .silocached backup"""
     paths = _get_paths(paths, paths_json)
     service = get_maintenance_service()
 
@@ -721,7 +721,7 @@ def protect_with_backup(
     paths_json: Optional[str] = Form(default=None),
     dry_run: bool = Form(default=True)
 ):
-    """Protect files by creating .plexcached backup on array and adding to exclude list"""
+    """Protect files by creating .silocached backup on array and adding to exclude list"""
     paths = _get_paths(paths, paths_json)
     service = get_maintenance_service()
 
@@ -1087,7 +1087,7 @@ def preview_restore_plexcached(request: Request):
         request,
         "maintenance/partials/preview_result.html",
         {
-            "action": "Restore .plexcached Backups",
+            "action": "Restore .silocached Backups",
             "result": result
         }
     )

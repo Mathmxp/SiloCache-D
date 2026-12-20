@@ -46,8 +46,8 @@ class TestCliCopyOwnership:
 
         old_real = str(array_dir / "Movie.1080p.mkv")
         new_real = str(array_dir / "Movie.2160p.mkv")
-        old_backup = old_real + ".plexcached"
-        new_backup = new_real + ".plexcached"
+        old_backup = old_real + ".silocached"
+        new_backup = new_real + ".silocached"
         new_cache = str(cache_dir / "Movie.2160p.mkv")
 
         create_test_file(old_backup, size_bytes=1024)
@@ -89,7 +89,7 @@ class TestCliCopyOwnership:
 
         old_plexcached = None
         if with_old_plexcached:
-            old_plexcached = str(array_movies / "Movie.1080p.mkv.plexcached")
+            old_plexcached = str(array_movies / "Movie.1080p.mkv.silocached")
             create_test_file(old_plexcached, size_bytes=1024)
 
         mapping = MagicMock()
@@ -147,7 +147,7 @@ class TestCliCopyOwnership:
         create_test_file(str(cache_file), size_bytes=2048)
 
         array_file = str(array_dir / "Movie.mkv")
-        plexcached_file = array_file + ".plexcached"
+        plexcached_file = array_file + ".silocached"
 
         mig = object.__new__(PlexcachedMigration)
         mig.is_unraid = True
@@ -194,8 +194,8 @@ class TestWebServiceCopyOwnership:
 
         old_real = str(array_dir / "OldMovie.mkv")
         new_real = str(array_dir / "NewMovie.mkv")
-        old_backup = old_real + ".plexcached"
-        new_backup = new_real + ".plexcached"
+        old_backup = old_real + ".silocached"
+        new_backup = new_real + ".silocached"
         new_cache = str(cache_dir / "NewMovie.mkv")
 
         create_test_file(old_backup, size_bytes=1024)

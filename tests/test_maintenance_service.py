@@ -338,7 +338,7 @@ class TestCheckPlexcachedBackup:
                 "/mnt/cache/media/Movies/Film.mkv"
             )
         assert has_backup is True
-        assert path == "/mnt/user0/media/Movies/Film.mkv.plexcached"
+        assert path == "/mnt/user0/media/Movies/Film.mkv.silocached"
 
     def test_no_backup(self, tmp_path):
         svc = _make_service(tmp_path)
@@ -355,7 +355,7 @@ class TestCheckPlexcachedBackup:
 
 class TestSyncToArray:
     """Verify sync_to_array behaviour for the three scenarios:
-    1. Identical .plexcached backup exists -> restore it, delete cache copy
+    1. Identical .silocached backup exists -> restore it, delete cache copy
     2. Identical array copy exists -> just delete cache copy
     3. No identical copy -> copy to array, verify, then delete cache
        (newer-cache cases: tests/test_sync_to_array_newer_cache.py)
@@ -395,22 +395,22 @@ class TestSyncToArray:
         return cache_root, array_root
 
     def test_restores_plexcached_and_deletes_cache(self, tmp_path):
-        """When an identical .plexcached backup exists, rename it back and delete cache copy."""
+        """When an identical .silocached backup exists, rename it back and delete cache copy."""
         svc = _make_service(tmp_path)
         cache_root, array_root = self._real_dirs(svc, tmp_path)
         (cache_root / "Film.mkv").write_bytes(b"film" * 100)
-        (array_root / "Film.mkv.plexcached").write_bytes(b"film" * 100)
+        (array_root / "Film.mkv.silocached").write_bytes(b"film" * 100)
 
         result = svc.sync_to_array([str(cache_root / "Film.mkv")], dry_run=False)
 
         assert result.success is True
         assert result.affected_count == 1
         assert (array_root / "Film.mkv").read_bytes() == b"film" * 100
-        assert not (array_root / "Film.mkv.plexcached").exists()
+        assert not (array_root / "Film.mkv.silocached").exists()
         assert not (cache_root / "Film.mkv").exists()
 
     def test_duplicate_on_array_just_deletes_cache(self, tmp_path):
-        """When an identical array copy exists (no .plexcached), just delete cache."""
+        """When an identical array copy exists (no .silocached), just delete cache."""
         svc = _make_service(tmp_path)
         cache_root, array_root = self._real_dirs(svc, tmp_path)
         (cache_root / "Film.mkv").write_bytes(b"film" * 100)
@@ -463,7 +463,7 @@ class TestSyncToArray:
         svc = _make_service(tmp_path)
         cache_root, array_root = self._real_dirs(svc, tmp_path)
         (cache_root / "Film.mkv").write_bytes(b"new version" * 100)
-        (array_root / "Film.mkv.plexcached").write_bytes(b"old" * 100)
+        (array_root / "Film.mkv.silocached").write_bytes(b"old" * 100)
 
         def failing_copy(src, dst, cb=None):
             with open(dst, "wb") as f:
@@ -475,7 +475,7 @@ class TestSyncToArray:
 
         assert result.affected_count == 0
         assert (cache_root / "Film.mkv").read_bytes() == b"new version" * 100
-        assert (array_root / "Film.mkv.plexcached").read_bytes() == b"old" * 100
+        assert (array_root / "Film.mkv.silocached").read_bytes() == b"old" * 100
         assert not (array_root / "Film.mkv").exists()
         assert not (array_root / ".Film.mkv.pc-part").exists()
 
@@ -501,13 +501,13 @@ class TestProtectWithBackup:
 
     @patch("os.path.exists")
     def test_skips_copy_when_backup_already_exists(self, mock_exists, tmp_path):
-        """When .plexcached backup already exists, skip the copy entirely."""
+        """When .silocached backup already exists, skip the copy entirely."""
         svc = _make_service(tmp_path)
         # Create exclude file so appending works
         svc.exclude_file.touch()
 
         cache_path = "/mnt/cache/media/Movies/Film.mkv"
-        plexcached_path = "/mnt/user0/media/Movies/Film.mkv.plexcached"
+        plexcached_path = "/mnt/user0/media/Movies/Film.mkv.silocached"
 
         mock_exists.side_effect = lambda p: p == plexcached_path or p == cache_path
 
@@ -526,13 +526,13 @@ class TestProtectWithBackup:
     def test_copies_when_no_backup(
         self, mock_makedirs, mock_getsize, mock_exists, tmp_path
     ):
-        """When no .plexcached exists, copy to array and verify."""
+        """When no .silocached exists, copy to array and verify."""
         svc = _make_service(tmp_path)
         svc.exclude_file.touch()
         mock_copy = MagicMock()
 
         cache_path = "/mnt/cache/media/Movies/Film.mkv"
-        plexcached_path = "/mnt/user0/media/Movies/Film.mkv.plexcached"
+        plexcached_path = "/mnt/user0/media/Movies/Film.mkv.silocached"
 
         def exists_side_effect(path):
             if path == plexcached_path:
@@ -563,7 +563,7 @@ class TestProtectWithBackup:
         mock_copy = MagicMock()
 
         cache_path = "/mnt/cache/media/Movies/Film.mkv"
-        plexcached_path = "/mnt/user0/media/Movies/Film.mkv.plexcached"
+        plexcached_path = "/mnt/user0/media/Movies/Film.mkv.silocached"
 
         def exists_side_effect(path):
             if path == plexcached_path:
@@ -768,7 +768,7 @@ class TestAuditResultsHealth:
         )
         results.orphaned_plexcached.append(
             OrphanedBackup(
-                plexcached_path="/mnt/user0/media/file.mkv.plexcached",
+                plexcached_path="/mnt/user0/media/file.mkv.silocached",
                 original_filename="file.mkv",
                 size=1000, size_display="1 KB",
                 restore_path="/mnt/user0/media/file.mkv",
@@ -833,11 +833,11 @@ class TestRunFullAuditFanOut:
 
         # Array side:
         # - Duplicated.mkv exists on array (triggers duplicate + fix_with_backup)
-        # - Orphan.mkv.plexcached exists with no cache counterpart → orphaned backup
-        # - Protected.mkv.plexcached exists as a backup for a protected cache file
+        # - Orphan.mkv.silocached exists with no cache counterpart → orphaned backup
+        # - Protected.mkv.silocached exists as a backup for a protected cache file
         (array_root / "Duplicated.mkv").write_bytes(b"x" * 1024)
-        (array_root / "Orphan.mkv.plexcached").write_bytes(b"x" * 1024)
-        (array_root / "Protected.mkv.plexcached").write_bytes(b"x" * 1024)
+        (array_root / "Orphan.mkv.silocached").write_bytes(b"x" * 1024)
+        (array_root / "Protected.mkv.silocached").write_bytes(b"x" * 1024)
 
         # Exclude list protects only Protected.mkv
         svc.exclude_file.write_text(str(protected) + "\n", encoding="utf-8")
