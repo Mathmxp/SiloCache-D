@@ -190,8 +190,8 @@ _INDEX: List[Dict[str, Any]] = [
     },
     {
         "tab": "cache", "setting_id": "create_plexcached_backups",
-        "label": "Create .plexcached Backup Files",
-        "hint": "Keep a renamed copy on the array (.plexcached) when caching so files can be recovered if the cache drive fails.",
+        "label": "Create .silocached Backup Files",
+        "hint": "Keep a renamed copy on the array (.silocached) when caching so files can be recovered if the cache drive fails.",
         "section": "Cache", "subsection": "File Handling",
         "icon": "archive", "tone": "tone-info",
         "keywords": ["plexcached", "backup", "safety", "recovery", "array"],
@@ -223,7 +223,7 @@ _INDEX: List[Dict[str, Any]] = [
     {
         "tab": "cache", "setting_id": "backup_upgraded_files",
         "label": "Backup Upgraded Files",
-        "hint": "Create a .plexcached backup of the new file when a cached file is upgraded (only if the old file had a backup).",
+        "hint": "Create a .silocached backup of the new file when a cached file is upgraded (only if the old file had a backup).",
         "section": "Cache", "subsection": "File Handling",
         "icon": "archive", "tone": "tone-info",
         "keywords": ["backup", "upgrade", "sonarr", "radarr", "plexcached"],

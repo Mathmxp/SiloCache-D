@@ -2,7 +2,7 @@
 Tests for safety-critical operations in core/file_operations.py.
 
 Covers:
-- _should_add_to_cache: array file must be RENAMED to .plexcached, never deleted
+- _should_add_to_cache: array file must be RENAMED to .silocached, never deleted
 - _move_to_array: uses get_array_direct_path, creates correct backups, handles errors
 - FileFilter exclude list operations with Docker path translation
 - Atomic save pattern for tracker classes (JSONTracker, CacheTimestampTracker)
@@ -96,10 +96,10 @@ class TestShouldAddToCache:
     """Test FileFilter._should_add_to_cache array file handling."""
 
     def test_array_file_renamed_to_plexcached(self, tmp_path):
-        """Array file must be RENAMED to .plexcached, not deleted.
+        """Array file must be RENAMED to .silocached, not deleted.
 
         This is the critical safety invariant: when a file already exists on
-        cache AND on the array, the array copy is renamed to .plexcached as a
+        cache AND on the array, the array copy is renamed to .silocached as a
         backup.  os.rename must be used, not os.remove.
         """
         cache_dir = os.path.join(str(tmp_path), "cache", "media", "Movies")
@@ -122,21 +122,21 @@ class TestShouldAddToCache:
         # Should return False (file already on cache, no need to add)
         assert result is False
 
-        # The array file must have been renamed to .plexcached
+        # The array file must have been renamed to .silocached
         plexcached = array_file + PLEXCACHED_EXTENSION
         assert os.path.isfile(plexcached), (
-            "Array file was NOT renamed to .plexcached -- possible data loss!"
+            "Array file was NOT renamed to .silocached -- possible data loss!"
         )
         assert not os.path.isfile(array_file), (
             "Original array file still exists; rename did not happen"
         )
 
-        # .plexcached content must match original array content
+        # .silocached content must match original array content
         with open(plexcached, "r") as f:
             assert f.read() == "array data"
 
     def test_array_file_not_deleted_when_no_plexcached_exists(self, tmp_path):
-        """When .plexcached does NOT already exist, os.rename is used (not os.remove)."""
+        """When .silocached does NOT already exist, os.rename is used (not os.remove)."""
         cache_dir = os.path.join(str(tmp_path), "cache", "media", "Movies")
         array_dir = os.path.join(str(tmp_path), "array", "media", "Movies")
 
@@ -149,13 +149,13 @@ class TestShouldAddToCache:
         with patch("core.file_operations.os.rename", wraps=os.rename) as mock_rename:
             filt._should_add_to_cache(array_file, cache_file)
 
-        # os.rename must have been called to create the .plexcached backup
+        # os.rename must have been called to create the .silocached backup
         mock_rename.assert_called_once_with(
             array_file, array_file + PLEXCACHED_EXTENSION
         )
 
     def test_plexcached_already_exists_removes_redundant_array(self, tmp_path):
-        """When .plexcached already exists, the redundant array file is removed."""
+        """When .silocached already exists, the redundant array file is removed."""
         cache_dir = os.path.join(str(tmp_path), "cache", "media", "Movies")
         array_dir = os.path.join(str(tmp_path), "array", "media", "Movies")
 
@@ -173,7 +173,7 @@ class TestShouldAddToCache:
         assert result is False
         # The original array file should be removed (backup already exists)
         assert not os.path.isfile(array_file)
-        # The existing .plexcached backup is untouched
+        # The existing .silocached backup is untouched
         assert os.path.isfile(plexcached)
 
     def test_no_array_file_returns_true(self, tmp_path):
@@ -236,11 +236,11 @@ class TestDryRunProtection:
     """Dry-run mode must NEVER perform destructive file operations.
 
     Bug: protect_cached_file() was unconditionally renaming array files to
-    .plexcached during dry-run, hiding them from Plex (data loss).
+    .silocached during dry-run, hiding them from Plex (data loss).
     """
 
     def test_dry_run_does_not_rename_to_plexcached(self, tmp_path):
-        """In dry-run, array files must NOT be renamed to .plexcached."""
+        """In dry-run, array files must NOT be renamed to .silocached."""
         cache_dir = os.path.join(str(tmp_path), "cache", "media", "Movies")
         array_dir = os.path.join(str(tmp_path), "array", "media", "Movies")
 
@@ -262,9 +262,9 @@ class TestDryRunProtection:
         assert result is True
         # Array file must still exist (NOT renamed)
         assert os.path.isfile(array_file), "Array file was renamed during dry-run!"
-        # .plexcached must NOT have been created
+        # .silocached must NOT have been created
         plexcached = array_file + PLEXCACHED_EXTENSION
-        assert not os.path.isfile(plexcached), ".plexcached created during dry-run!"
+        assert not os.path.isfile(plexcached), ".silocached created during dry-run!"
 
     def test_dry_run_does_not_delete_array_file(self, tmp_path):
         """In dry-run, redundant array files must NOT be deleted."""
@@ -273,7 +273,7 @@ class TestDryRunProtection:
 
         cache_file = create_test_file(os.path.join(cache_dir, "Movie.mkv"), "cache data")
         array_file = create_test_file(os.path.join(array_dir, "Movie.mkv"), "array data")
-        # Pre-existing .plexcached backup triggers the delete path
+        # Pre-existing .silocached backup triggers the delete path
         create_test_file(array_file + PLEXCACHED_EXTENSION, "backup data")
 
         filt = FileFilter(
@@ -467,7 +467,7 @@ class TestMoveToCacheFusePathSafety:
 
         mover = _make_file_mover(tmp_path, is_unraid=True, create_backups=True)
 
-        with pytest.raises(IOError, match="Cannot safely create .plexcached backup"):
+        with pytest.raises(IOError, match="Cannot safely create .silocached backup"):
             mover._move_to_cache(
                 array_file_user, cache_dir,
                 os.path.join(cache_dir, "Movie.mkv")
@@ -500,7 +500,7 @@ class TestMoveToCacheFusePathSafety:
                     )
 
         assert result == 0
-        # .plexcached at the original path
+        # .silocached at the original path
         assert os.path.isfile(array_file + PLEXCACHED_EXTENSION)
 
     def test_no_conversion_when_backups_disabled(self, tmp_path):
@@ -530,7 +530,7 @@ class TestMoveToCacheFusePathSafety:
                     )
 
         assert result == 0
-        # File deleted, no .plexcached
+        # File deleted, no .silocached
         assert not os.path.isfile(array_file)
         assert not os.path.isfile(array_file + PLEXCACHED_EXTENSION)
 
@@ -700,7 +700,7 @@ class TestMoveToArray:
     """Test FileMover._move_to_array scenarios."""
 
     def test_plexcached_rename_restores_file(self, tmp_path):
-        """When .plexcached exists and sizes match, it is renamed back (fast restore)."""
+        """When .silocached exists and sizes match, it is renamed back (fast restore)."""
         cache_dir = os.path.join(str(tmp_path), "cache", "media", "Movies")
         array_dir = os.path.join(str(tmp_path), "user0", "media", "Movies")
 
@@ -720,7 +720,7 @@ class TestMoveToArray:
                 result = mover._move_to_array(cache_file, array_dir, cache_file)
 
         assert result == 0
-        # .plexcached should be renamed to original
+        # .silocached should be renamed to original
         assert os.path.isfile(array_file)
         assert not os.path.isfile(plexcached)
         # Cache file should be deleted
@@ -749,8 +749,8 @@ class TestMoveToArray:
         assert mock_gadp.call_count >= 1
 
     def test_plexcached_extension_appended_correctly(self, tmp_path):
-        """The .plexcached extension must be appended to the FULL filename (including original ext)."""
-        # e.g. "Movie.mkv" -> "Movie.mkv.plexcached", NOT "Movie.plexcached"
+        """The .silocached extension must be appended to the FULL filename (including original ext)."""
+        # e.g. "Movie.mkv" -> "Movie.mkv.silocached", NOT "Movie.silocached"
         cache_dir = os.path.join(str(tmp_path), "cache", "media", "Movies")
         array_dir = os.path.join(str(tmp_path), "user0", "media", "Movies")
 
@@ -773,7 +773,7 @@ class TestMoveToArray:
         assert os.path.isfile(restored)
 
     def test_no_plexcached_copies_to_array_direct(self, tmp_path):
-        """When no .plexcached exists, file is copied to array-direct path."""
+        """When no .silocached exists, file is copied to array-direct path."""
         cache_dir = os.path.join(str(tmp_path), "cache", "media", "Movies")
         array_dir = os.path.join(str(tmp_path), "user0", "media", "Movies")
         os.makedirs(array_dir, exist_ok=True)
@@ -1446,7 +1446,7 @@ class TestProtectCachedFile:
         tracker.record_cache_time.assert_called_once_with(cache_file, "pre-existing")
 
     def test_renames_array_file_to_plexcached(self, tmp_path):
-        """protect_cached_file renames array file to .plexcached backup."""
+        """protect_cached_file renames array file to .silocached backup."""
         cache_dir = os.path.join(str(tmp_path), "cache", "media", "Movies")
         array_dir = os.path.join(str(tmp_path), "user0", "media", "Movies")
 

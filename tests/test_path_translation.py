@@ -803,9 +803,9 @@ class TestGetArrayDirectPath(unittest.TestCase):
         self.assertEqual(result, "/mnt/user0/media/Movies/Movie's Name! (2024) [1080p]/file.mkv")
 
     def test_plexcached_path_converts(self):
-        """.plexcached path converts correctly."""
-        result = self.get_array_direct_path("/mnt/user/media/Movie.mkv.plexcached")
-        self.assertEqual(result, "/mnt/user0/media/Movie.mkv.plexcached")
+        """.silocached path converts correctly."""
+        result = self.get_array_direct_path("/mnt/user/media/Movie.mkv.silocached")
+        self.assertEqual(result, "/mnt/user0/media/Movie.mkv.silocached")
 
     def test_empty_string(self):
         """Empty string is returned unchanged."""

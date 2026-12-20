@@ -1379,7 +1379,7 @@ Example log format:
             { id: 'cache', name: 'Cache Ops', patterns: [/File already on cache/i, /non-cacheable/i, /Moving.*to cache/i, /Moving.*to array/i, /evict/i, /\[CACHE\]/i, /\[RESTORE\]/i, /\[PLEXCACHED\]/i, /\[EVICTION\]/i] },
             { id: 'quota', name: 'Quota', patterns: [/\[QUOTA\]/i, /Cache limit/i, /Min free space/i, /PlexCache quota/i] },
             { id: 'filter', name: 'Filtering', patterns: [/\[FILTER\]/i, /\[EXCLUDE\]/i, /Skipped.*active session/i, /Skipped.*disabled libraries/i, /Skipped.*non-cacheable/i] },
-            { id: 'migration', name: 'Migration', patterns: [/\[MIGRATION\]/i, /migration/i, /\.plexcached/i] },
+            { id: 'migration', name: 'Migration', patterns: [/\[MIGRATION\]/i, /migration/i, /\.silocached/i] },
             { id: 'summary', name: 'Summary', patterns: [/SUMMARY/i, /Completed in/i, /Finished moving/i, /Run complete/i, /--- Results ---/i, /Already cached:/i, /Moved to cache:/i, /Moved to array:/i, /\[RESULTS\]/i] },
             { id: 'errors', name: 'Errors', patterns: [/ERROR|CRITICAL/i] }
         ];
@@ -1536,7 +1536,7 @@ Example log format:
                 pattern: /Migration had errors/i,
                 title: "Migration Errors",
                 severity: "warning",
-                suggestion: "Some .plexcached backups couldn't be created. Will retry on next run."
+                suggestion: "Some .silocached backups couldn't be created. Will retry on next run."
             },
             {
                 pattern: /Failed to verify:\s*(.+)/i,
@@ -1576,7 +1576,7 @@ Example log format:
             { pattern: /Skipped (\d+) files from disabled libraries/i, key: "Skipped (Disabled)", extract: (m) => m[1] },
             { pattern: /evict.*?(\d+) files?.*?free.*?space/i, key: "Evicted", extract: (m) => m[1] },
             { pattern: /Cleaned up (\d+) stale/i, key: "Stale Entries Cleaned", extract: (m) => m[1] },
-            { pattern: /Found (\d+) \.plexcached files/i, key: "Plexcached Files", extract: (m) => m[1] },
+            { pattern: /Found (\d+) \.silocached files/i, key: "Plexcached Files", extract: (m) => m[1] },
             { pattern: /\[EVICTION\].*freed\s+([\d.]+)GB/i, key: "Evicted Space", extract: (m) => `${m[1]} GB` },
         ];
 
@@ -1960,8 +1960,8 @@ Example log format:
                     return;
                 }
 
-                // Returning to array (N episodes, instant via .plexcached):
-                if (/Returning to array.*\.plexcached/i.test(msg)) {
+                // Returning to array (N episodes, instant via .silocached):
+                if (/Returning to array.*\.silocached/i.test(msg)) {
                     currentArraySection = 'restore';
                     return;
                 }
@@ -2259,7 +2259,7 @@ Example log format:
                         html += '<div class="media-ops-user-section">';
                         html += `<div class="media-ops-user-header" onclick="toggleMediaOpsSection(this)">
                             <span class="media-ops-user-arrow">▶</span>
-                            <span class="media-ops-user-name">Restored (via .plexcached)</span>
+                            <span class="media-ops-user-name">Restored (via .silocached)</span>
                             <span class="media-ops-user-count">${restored.length} items</span>
                         </div>`;
                         html += '<div class="media-ops-file-list">';

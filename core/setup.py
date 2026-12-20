@@ -906,7 +906,7 @@ def _setup_advanced_settings():
         cache_limit = input('Cache size limit [no limit]: ').strip()
         settings_data['cache_limit'] = cache_limit
 
-    # .plexcached Backup Files
+    # .silocached Backup Files
     #
     # No longer prompted for. Backups are how a cached file survives a cache
     # drive failure, and the only reason to turn them off (Mover Tuning on a
@@ -980,7 +980,7 @@ def _setup_advanced_settings():
     if 'use_symlinks' not in settings_data:
         print('\n--- Symlink Support ---')
         print('On non-Unraid systems (standard Linux, Docker without mergerfs/FUSE),')
-        print('Plex loses access to files when they are renamed to .plexcached.')
+        print('Plex loses access to files when they are renamed to .silocached.')
         print('Enabling symlinks creates a symbolic link at the original file location')
         print('pointing to the cached copy, so Plex can still find files.')
         print('')

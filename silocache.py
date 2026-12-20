@@ -37,7 +37,7 @@ Options:
   --quiet               Only notify on errors (suppress info messages)
   --show-priorities     Display cache priority scores for all cached files
   --show-mappings       Display path mapping configuration and status
-  --restore-plexcached  Emergency restore of .plexcached backup files
+  --restore-plexcached  Emergency restore of .silocached backup files
 
 Pinned Media:
   --list-pins           List all pinned media items

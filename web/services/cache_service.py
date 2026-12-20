@@ -1792,7 +1792,7 @@ class CacheService:
 
     def evict_file(self, cache_path: str) -> Dict[str, Any]:
         """
-        Evict a file from cache - restore .plexcached backup and remove from tracking.
+        Evict a file from cache - restore .silocached backup and remove from tracking.
 
         Returns dict with success status and message.
         """
@@ -1820,7 +1820,7 @@ class CacheService:
 
         settings = self._load_settings()
 
-        # Find the array path (.plexcached backup)
+        # Find the array path (.silocached backup)
         # Need to convert cache path back to array path
         path_mappings = settings.get("path_mappings", [])
         array_path = None
@@ -1845,15 +1845,15 @@ class CacheService:
                 relative_path = cache_path[len(cache_dir):]
                 array_path = real_source.rstrip("/\\") + "/" + relative_path.lstrip("/\\")
 
-        plexcached_path = f"{array_path}.plexcached" if array_path else None
+        plexcached_path = f"{array_path}.silocached" if array_path else None
 
         try:
             # Track whether array copy is confirmed
             array_confirmed = False
 
-            # Step 1: Restore .plexcached backup if it exists
+            # Step 1: Restore .silocached backup if it exists
             if plexcached_path and os.path.exists(plexcached_path):
-                # Rename .plexcached back to original
+                # Rename .silocached back to original
                 os.rename(plexcached_path, array_path)
                 array_confirmed = True
             elif array_path and os.path.exists(get_array_direct_path(array_path)):
@@ -2144,7 +2144,7 @@ class CacheService:
         """Transfer all tracking data from old path to new path after a media upgrade.
 
         Updates: exclude list, timestamps, OnDeck tracker, watchlist tracker,
-        and .plexcached backups.
+        and .silocached backups.
 
         Returns True if transfer succeeded.
         """
@@ -2189,7 +2189,7 @@ class CacheService:
                 watchlist_data[new_plex_path] = watchlist_data.pop(old_plex_path)
                 save_json_atomically(str(self.watchlist_file), watchlist_data, label="watchlist tracker")
 
-            # 5. Handle .plexcached backups
+            # 5. Handle .silocached backups
             self._handle_upgrade_plexcached(
                 old_real_path, new_real_path, new_cache_path, rating_key, settings
             )
@@ -2209,7 +2209,7 @@ class CacheService:
         rating_key: str,
         settings: Dict,
     ) -> None:
-        """Handle .plexcached backup files during a media upgrade.
+        """Handle .silocached backup files during a media upgrade.
 
         Creates new backup first, verifies it, then deletes old backup.
         If new backup fails, old backup is preserved.
@@ -2231,7 +2231,7 @@ class CacheService:
             new_backup_ok = False
             if settings.get('backup_upgraded_files', True) and os.path.isfile(new_cache_path):
                 new_array_path = get_array_direct_path(new_real_path)
-                new_plexcached = new_array_path + '.plexcached'
+                new_plexcached = new_array_path + '.silocached'
 
                 if not os.path.isfile(new_plexcached):
                     try:

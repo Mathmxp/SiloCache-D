@@ -24,7 +24,7 @@ The [Unraid guide](docker/UNRAID_SETUP.md) covers the original cache and array m
 
 ## Move and restore behavior
 
-The cache policies, file mover, backup suffix (`.plexcached`), sidecar handling, path mapping format, and Mover exclusion format are inherited from PlexCache-D. SiloCache-D uses its own appdata directory by default. Keep each installation’s state with the media it manages. If switching services, restore the previous installation’s managed files before letting SiloCache-D manage the same library.
+The cache policies, file mover, sidecar handling, path mapping format, and Mover exclusion format are inherited from PlexCache-D. SiloCache-D appends `.silocached` to array backups and preserves the playable filename on cache. SiloCache-D uses its own appdata directory by default. Keep each installation’s state with the media it manages. If switching services, restore the previous installation’s managed files before letting SiloCache-D manage the same library. If upgrading an earlier SiloCache-D beta, restore its tracked `.plexcached` backups before switching to this build.
 
 The worker skips files Silo reports as playing, including paused playback. Enable **Skip Run if Silo Has Active Playback** to pause the whole run. The worker also holds the run when it cannot identify an active video file or when new playback starts during planning. A failed or incomplete Silo read stops the cache cycle. The adapter uses the selected profiles’ visible Continue Watching and Next Up rows, so changes to their Home settings affect selection.
 

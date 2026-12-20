@@ -240,7 +240,7 @@ class TestTheStaleSweep:
 
     def test_never_touches_real_media(self, tmp_path):
         d = tmp_path / "cache"; d.mkdir()
-        keep = [d / "Show - S01E01.mkv", d / "Show - S01E01.mkv.plexcached",
+        keep = [d / "Show - S01E01.mkv", d / "Show - S01E01.mkv.silocached",
                 d / ".hidden.mkv", d / "poster.jpg"]
         for k in keep:
             k.write_bytes(b"real")

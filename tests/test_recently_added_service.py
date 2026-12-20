@@ -308,18 +308,18 @@ class TestScanAssociatedFiles:
 
     def test_plexcached_backups_are_not_associated_files(self, tmp_path):
         """splitext() leaves the real extension behind, so the naive stem test
-        accepted these: splitext("Dune.mkv.plexcached")[0] is "Dune.mkv", which
+        accepted these: splitext("Dune.mkv.silocached")[0] is "Dune.mkv", which
         startswith("Dune."). Both the video and the subtitle backup slipped
-        through. Do not simplify the .plexcached clause away."""
+        through. Do not simplify the .silocached clause away."""
         d = tmp_path / "Movies"
         d.mkdir()
         video = d / "Dune.mkv"
         video.write_bytes(b"x")
         (d / "Dune.en.srt").write_bytes(b"sub")
-        (d / "Dune.mkv.plexcached").write_bytes(b"x")
-        (d / "Dune.en.srt.plexcached").write_bytes(b"x")
+        (d / "Dune.mkv.silocached").write_bytes(b"x")
+        (d / "Dune.en.srt.silocached").write_bytes(b"x")
 
-        assert os.path.splitext("Dune.mkv.plexcached")[0] == "Dune.mkv"
+        assert os.path.splitext("Dune.mkv.silocached")[0] == "Dune.mkv"
         svc = RecentlyAddedService()
         names = {f["filename"] for f in svc._scan_associated_files(str(video))}
         assert names == {"Dune.en.srt"}
@@ -381,7 +381,7 @@ class TestScanAssociatedFiles:
         video = d / "Dune.mkv"
         video.write_bytes(b"x")
         for n in ["Dune-trailer.mkv", "Dune.en.srt", "Dune.nfo",
-                  "Dune-poster.jpg", "Dune.mkv.plexcached", "poster.jpg"]:
+                  "Dune-poster.jpg", "Dune.mkv.silocached", "poster.jpg"]:
             (d / n).write_bytes(b"x")
 
         svc = RecentlyAddedService()

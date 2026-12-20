@@ -24,7 +24,8 @@ if TYPE_CHECKING:
     from core.config import PathMapping
 
 # Extension used to mark array files that have been cached
-PLEXCACHED_EXTENSION = ".plexcached"
+PLEXCACHED_EXTENSION = ".silocached"
+PLEX_BACKUP_EXTENSION = ".plexcached"
 
 # Suffix for a cache copy that is still being written. Media is copied to this
 # name and only renamed to its real name once complete, so the real name never
@@ -207,9 +208,9 @@ def is_sidecar_candidate(name: str) -> bool:
     subtitles, artwork or NFOs. Three exclusions, each for its own reason:
 
     * a dotfile is OS or editor noise (``.DS_Store``, ``.nfo.swp``);
-    * a ``.plexcached`` name is the array backup of a cached file, not a
+    * a ``.silocached`` name is the array backup of a cached file, not a
       sidecar — and it slips a naive stem test, because
-      ``splitext("Movie.mkv.plexcached")[0]`` is ``"Movie.mkv"``, which starts
+      ``splitext("Movie.mkv.silocached")[0]`` is ``"Movie.mkv"``, which starts
       with ``"Movie."``;
     * another video is its own media item. Plex local extras land beside the
       feature as ``<stem>-trailer.mkv`` / ``<stem>-behindthescenes.mkv`` and
@@ -226,7 +227,7 @@ def is_sidecar_candidate(name: str) -> bool:
         True if the entry is eligible to be some video's sidecar.
     """
     return not (name.startswith('.')
-                or name.endswith(PLEXCACHED_EXTENSION)
+                or name.endswith((PLEXCACHED_EXTENSION, PLEX_BACKUP_EXTENSION))
                 or is_video_file(name))
 
 
@@ -262,9 +263,9 @@ def get_media_identity(filepath: str) -> str:
         The base media identity (title + year for movies, show + episode for TV)
     """
     filename = os.path.basename(filepath)
-    # Strip .plexcached suffix first if present, then remove the media extension
-    if filename.endswith('.plexcached'):
-        filename = filename[:-len('.plexcached')]
+    # Strip .silocached suffix first if present, then remove the media extension
+    if filename.endswith('.silocached'):
+        filename = filename[:-len('.silocached')]
     name = os.path.splitext(filename)[0]
     # Remove everything from first '[' onwards (quality/codec info)
     if '[' in name:
@@ -277,8 +278,8 @@ def get_media_identity(filepath: str) -> str:
 def _get_file_category(filepath: str) -> str:
     """Classify a file into one of three categories: video, subtitle, or sidecar.
 
-    Used for .plexcached matching to prevent cross-type false matches
-    (e.g., poster.jpg.plexcached matching a video upgrade).
+    Used for .silocached matching to prevent cross-type false matches
+    (e.g., poster.jpg.silocached matching a video upgrade).
 
     Args:
         filepath: Path or filename to classify.
@@ -295,9 +296,9 @@ def _get_file_category(filepath: str) -> str:
 
 
 def find_matching_plexcached(array_path: str, media_identity: str, source_file: str) -> Optional[str]:
-    """Find a .plexcached file in the array path that matches the media identity.
+    """Find a .silocached file in the array path that matches the media identity.
 
-    This handles the case where Radarr/Sonarr upgraded a file - the .plexcached
+    This handles the case where Radarr/Sonarr upgraded a file - the .silocached
     backup may have a different quality suffix but same core identity.
 
     Only matches files of the same category (video/subtitle/sidecar)
@@ -309,7 +310,7 @@ def find_matching_plexcached(array_path: str, media_identity: str, source_file: 
         source_file: The file being cached/uncached (used to determine file category)
 
     Returns:
-        Full path to matching .plexcached file, or None if not found
+        Full path to matching .silocached file, or None if not found
     """
     if not os.path.isdir(array_path):
         return None
@@ -328,7 +329,7 @@ def find_matching_plexcached(array_path: str, media_identity: str, source_file: 
                 if entry_identity == media_identity:
                     return entry.path
     except OSError as e:
-        logging.warning(f"Error scanning for .plexcached files in {array_path}: {e}")
+        logging.warning(f"Error scanning for .silocached files in {array_path}: {e}")
 
     return None
 
@@ -2435,11 +2436,11 @@ class CachePriorityManager:
 
 
 class PlexcachedMigration:
-    """One-time migration to create .plexcached backups for existing cached files.
+    """One-time migration to create .silocached backups for existing cached files.
 
     For users upgrading from older versions, files may exist on cache without
-    a corresponding .plexcached backup on the array. This migration scans the
-    exclude file and creates .plexcached backups for any files that need them.
+    a corresponding .silocached backup on the array. This migration scans the
+    exclude file and creates .silocached backups for any files that need them.
     """
 
     MIGRATION_FLAG = "plexcache_migration_v2.complete"
@@ -2522,7 +2523,7 @@ class PlexcachedMigration:
         return host_path
 
     def _find_files_needing_migration(self, cache_files: List[str]) -> Tuple[List[Tuple[str, str, str]], int]:
-        """Find files that need .plexcached backup creation.
+        """Find files that need .silocached backup creation.
 
         Args:
             cache_files: List of cache file paths from exclude file.
@@ -2550,15 +2551,15 @@ class PlexcachedMigration:
                 # Legacy fallback: simple string replacement
                 array_file = check_path.replace(self.cache_dir, self.real_source, 1)
 
-            # On Unraid, check user0 (direct array) for .plexcached
-            # This is the authoritative location - .plexcached should be on array
+            # On Unraid, check user0 (direct array) for .silocached
+            # This is the authoritative location - .silocached should be on array
             if self.is_unraid:
                 array_file_direct = get_array_direct_path(array_file)
                 plexcached_file = array_file_direct + PLEXCACHED_EXTENSION
 
-                # Check if .plexcached exists on array
+                # Check if .silocached exists on array
                 if os.path.isfile(plexcached_file):
-                    logging.debug(f"Already has .plexcached backup: {cache_file}")
+                    logging.debug(f"Already has .silocached backup: {cache_file}")
                     continue
 
                 # Check if original exists on array (file wasn't cached yet)
@@ -2571,9 +2572,9 @@ class PlexcachedMigration:
                 array_file_check = array_file
                 plexcached_file = array_file + PLEXCACHED_EXTENSION
 
-                # Check if .plexcached already exists OR original exists on array
+                # Check if .silocached already exists OR original exists on array
                 if os.path.isfile(plexcached_file):
-                    logging.debug(f"Already has .plexcached backup: {cache_file}")
+                    logging.debug(f"Already has .silocached backup: {cache_file}")
                     continue
 
                 if os.path.isfile(array_file_check):
@@ -2594,7 +2595,7 @@ class PlexcachedMigration:
         return files_needing_migration, total_bytes
 
     def _migrate_single_file(self, args: Tuple[str, str, str]) -> int:
-        """Migrate a single file by creating its .plexcached backup.
+        """Migrate a single file by creating its .silocached backup.
 
         Args:
             args: Tuple of (cache_file, array_file, plexcached_file)
@@ -2628,7 +2629,7 @@ class PlexcachedMigration:
             array_dir = os.path.dirname(plexcached_file)
             create_dir_with_ownership(array_dir, cache_file)
 
-            # Copy cache file to array as .plexcached (honoring PUID/PGID or source ownership)
+            # Copy cache file to array as .silocached (honoring PUID/PGID or source ownership)
             shutil.copy2(cache_file, plexcached_file)
             apply_file_ownership(plexcached_file, cache_file)
 
@@ -2682,7 +2683,7 @@ class PlexcachedMigration:
             return 1
 
     def run_migration(self, dry_run: bool = False, max_concurrent: int = 5) -> Tuple[int, int, int]:
-        """Run the migration to create .plexcached backups.
+        """Run the migration to create .silocached backups.
 
         Args:
             dry_run: If True, only log what would be done without making changes.
@@ -2717,7 +2718,7 @@ class PlexcachedMigration:
             return 0, len(cache_files), 0
 
         total_gb = total_bytes / (1024 ** 3)
-        logging.info(f"[MIGRATION] Found {len(files_needing_migration)} files needing .plexcached backup ({total_gb:.2f} GB)")
+        logging.info(f"[MIGRATION] Found {len(files_needing_migration)} files needing .silocached backup ({total_gb:.2f} GB)")
 
         if dry_run:
             logging.info("[DRY RUN] Would create the following backups:")
@@ -3226,7 +3227,7 @@ class SiblingFileFinder:
     def _scan_directory(self, directory_path: str) -> Tuple[Set[str], List[str]]:
         """Scan a directory once, partitioning entries into video stems and siblings.
 
-        Counts *all* physical videos in the directory (including ``.plexcached``
+        Counts *all* physical videos in the directory (including ``.silocached``
         backups of previously-cached videos), not just the ones being cached.
         This lets the caller tell a per-movie folder (one physical video) from a
         flat/shared folder (many physical videos) and assign sidecars to the
@@ -3238,7 +3239,7 @@ class SiblingFileFinder:
         Returns:
             (video_stems, sibling_paths) where video_stems is the set of distinct
             video stems physically present, and sibling_paths are full paths to
-            non-video, non-hidden, non-.plexcached files.
+            non-video, non-hidden, non-.silocached files.
         """
         video_stems: Set[str] = set()
         sibling_paths: List[str] = []
@@ -3249,10 +3250,9 @@ class SiblingFileFinder:
                 name = entry.name
                 if name.startswith('.'):
                     continue
-                if name.endswith(PLEXCACHED_EXTENSION):
-                    # Array backup of a cached file — never a sibling. If it backs
-                    # a video, its stem still counts as a physical video present.
-                    underlying = name[:-len(PLEXCACHED_EXTENSION)]
+                if name.endswith((PLEXCACHED_EXTENSION, PLEX_BACKUP_EXTENSION)):
+                    # Count the underlying video without treating either backup as a sidecar.
+                    underlying = os.path.splitext(name)[0]
                     if is_video_file(underlying):
                         video_stems.add(os.path.splitext(underlying)[0])
                     continue
@@ -3262,7 +3262,7 @@ class SiblingFileFinder:
                     # Reaching here means is_sidecar_candidate(name) is True. The
                     # branches stay explicit rather than calling it: this is a
                     # partition, not a filter — every name the predicate rejects
-                    # still has to be classified (a .plexcached video contributes
+                    # still has to be classified (a .silocached video contributes
                     # a stem above), and a boolean cannot carry that.
                     sibling_paths.append(entry.path)
         except PermissionError as e:
@@ -3600,7 +3600,7 @@ class FileFilter:
         array_path = os.path.dirname(array_file)
 
         # Check if exact file already exists on array (symlinks don't count — they point to cache)
-        # Guard: If .plexcached exists, the original was renamed — don't trust the existence
+        # Guard: If .silocached exists, the original was renamed — don't trust the existence
         # check (on ZFS Unraid, /mnt/user0/ FUSE can show cache files as array files).
         # Let _move_to_array() handle the restore properly.
         plexcached_on_array = array_file + PLEXCACHED_EXTENSION
@@ -3616,7 +3616,7 @@ class FileFilter:
                     logging.error(f"Failed to remove cache file {cache_file_name}: {type(e).__name__}: {e}")
             return False, cache_removed  # No need to add to array
 
-        # Check for upgrade scenario: old .plexcached with different filename but same media identity
+        # Check for upgrade scenario: old .silocached with different filename but same media identity
         # In this case, we still want to move the file so _move_to_array can handle the upgrade
         # NOTE: Only for video files — sidecar files (poster.jpg, fanart.jpg) are not upgrades of each other
         expected_plexcached = array_file + PLEXCACHED_EXTENSION
@@ -3626,9 +3626,9 @@ class FileFilter:
         else:
             old_plexcached = None
         if old_plexcached and old_plexcached != expected_plexcached:
-            # Found a .plexcached with different filename - this is a true upgrade scenario
+            # Found a .silocached with different filename - this is a true upgrade scenario
             # Let _move_to_array handle it
-            logging.debug(f"Found old .plexcached for upgrade: {old_plexcached}")
+            logging.debug(f"Found old .silocached for upgrade: {old_plexcached}")
             return True, False
 
         return True, False  # File should be added to the array
@@ -3637,7 +3637,7 @@ class FileFilter:
         """Protect a file that is already on the cache drive.
 
         Runs all protection side effects: adds to exclude list, records timestamp,
-        renames array original to .plexcached backup, and re-creates symlinks if enabled.
+        renames array original to .silocached backup, and re-creates symlinks if enabled.
 
         Args:
             file: The real/array path of the file.
@@ -3655,6 +3655,12 @@ class FileFilter:
             return False
 
         array_file = get_array_direct_path(file) if self.is_unraid else file
+
+        # A PlexCache-D backup belongs to that installation. Do not adopt its
+        # cached file or add it to the SiloCache-D restore queue.
+        if os.path.lexists(array_file + PLEX_BACKUP_EXTENSION):
+            logging.debug("Leaving PlexCache-D file on cache: %s", file)
+            return False
 
         # Track count of files already on cache (always, even in dry-run)
         self.last_already_cached_count += 1
@@ -3679,7 +3685,7 @@ class FileFilter:
 
         logging.debug(f"File already on cache, added to exclude list: {os.path.basename(cache_file_name)}")
 
-        # If array version also exists, rename it to .plexcached (preserve as backup)
+        # If array version also exists, rename it to .silocached (preserve as backup)
         # This ensures we have a recovery option if the cache drive fails
         #
         # Defense in depth: If array_file is a /mnt/user/ path (ZFS, no conversion),
@@ -3699,7 +3705,7 @@ class FileFilter:
         # Symlinks don't count as real array files — they point to the cache copy
         if actual_array_file and os.path.isfile(actual_array_file) and not os.path.islink(actual_array_file):
             plexcached_file = actual_array_file + PLEXCACHED_EXTENSION
-            # Only rename if .plexcached doesn't already exist
+            # Only rename if .silocached doesn't already exist
             if not os.path.isfile(plexcached_file):
                 try:
                     os.rename(actual_array_file, plexcached_file)
@@ -3712,7 +3718,7 @@ class FileFilter:
                 if self.use_symlinks:
                     self._create_symlink(array_file, cache_file_name)
             else:
-                # .plexcached backup already exists, safe to remove duplicate array file
+                # .silocached backup already exists, safe to remove duplicate array file
                 try:
                     os.remove(actual_array_file)
                     logging.debug(f"Removed redundant array file (backup exists): {os.path.basename(actual_array_file)}")
@@ -4439,12 +4445,12 @@ class FileMover:
 
     For moves TO CACHE:
     - Copy file from array to cache
-    - Rename array file to .plexcached (preserves original on array)
+    - Rename array file to .silocached (preserves original on array)
     - Add to exclude file
     - Record timestamp for cache retention
 
     For moves TO ARRAY:
-    - Rename .plexcached file back to original name
+    - Rename .silocached file back to original name
     - Delete cache copy
     - Remove from exclude file
     - Remove timestamp entry
@@ -4472,7 +4478,7 @@ class FileMover:
         self.timestamp_tracker = timestamp_tracker
         self.path_modifier = path_modifier  # For multi-path support
         self._stop_check = stop_check  # Callback to check if stop requested
-        self.create_plexcached_backups = create_plexcached_backups  # Whether to create .plexcached backups
+        self.create_plexcached_backups = create_plexcached_backups  # Whether to create .silocached backups
         self.hardlinked_files = hardlinked_files  # How to handle hard-linked files: "skip" or "move"
         self.cleanup_empty_folders = cleanup_empty_folders  # Whether to remove empty parent folders after moves
         self.use_symlinks = use_symlinks  # Whether to create symlinks at original locations after caching
@@ -4633,36 +4639,36 @@ class FileMover:
         - If file on array: return command to copy+rename
 
         For array destination:
-        - If .plexcached file exists: return command to restore+delete cache copy
-        - If file exists on cache but no .plexcached: return command to copy to array+delete cache copy
+        - If .silocached file exists: return command to restore+delete cache copy
+        - If file exists on cache but no .silocached: return command to copy to array+delete cache copy
         - If file already exists on array: skip (return None)
         """
         move = None
         if destination == 'array':
             # Check if file already exists on array (no action needed)
             # A symlink to the cache file makes isfile() return True, so exclude symlinks
-            # Guard: If .plexcached exists, the original was renamed — don't trust the
+            # Guard: If .silocached exists, the original was renamed — don't trust the
             # existence check (ZFS FUSE leak). Let _move_to_array() handle the restore.
             plexcached_on_array = user_file_name + PLEXCACHED_EXTENSION
             if os.path.isfile(user_file_name) and not os.path.islink(user_file_name) and not os.path.isfile(plexcached_on_array):
                 logging.debug(f"File already exists on array, skipping: {user_file_name}")
                 return None
 
-            # Check if .plexcached version exists on array (restore scenario)
+            # Check if .silocached version exists on array (restore scenario)
             plexcached_file = user_file_name + PLEXCACHED_EXTENSION
             if os.path.isfile(plexcached_file):
                 if not self.debug:
                     self.file_utils.create_directory_with_permissions(user_path, cache_file_name)
                 move = (cache_file_name, user_path)
-                logging.debug(f"Will restore from .plexcached: {plexcached_file}")
-            # Check if file exists on cache but has no .plexcached backup (copy scenario)
+                logging.debug(f"Will restore from .silocached: {plexcached_file}")
+            # Check if file exists on cache but has no .silocached backup (copy scenario)
             elif os.path.isfile(cache_file_name):
                 if not self.debug:
                     self.file_utils.create_directory_with_permissions(user_path, cache_file_name)
                 move = (cache_file_name, user_path)
-                logging.debug(f"Will copy from cache (no .plexcached): {cache_file_name}")
+                logging.debug(f"Will copy from cache (no .silocached): {cache_file_name}")
             else:
-                logging.warning(f"Cannot move to array - file not found on cache or as .plexcached: {cache_file_name}")
+                logging.warning(f"Cannot move to array - file not found on cache or as .silocached: {cache_file_name}")
         elif destination == 'cache':
             # Debug: Log the paths being checked for cache operations
             cache_exists = os.path.isfile(cache_file_name)
@@ -4686,7 +4692,7 @@ class FileMover:
             if array_exists:
                 # Check for hard links - files with multiple hard links (e.g., from jdupes
                 # for seeding) require special handling:
-                # - FUSE has issues renaming hard-linked files to .plexcached
+                # - FUSE has issues renaming hard-linked files to .silocached
                 # - But we can still cache them by deleting the array link instead of renaming
                 # - The other hard link (e.g., in downloads/) preserves the data for seeding
                 is_hardlinked = False
@@ -5050,7 +5056,7 @@ class FileMover:
             if errors:
                 issues.append(f"{len(errors)} errors")
             if partial_successes:
-                issues.append(f"{len(partial_successes)} partial (missing .plexcached)")
+                issues.append(f"{len(partial_successes)} partial (missing .silocached)")
             if skipped_space:
                 issues.append(f"{len(skipped_space)} skipped (insufficient disk space)")
             if skipped_long_name:
@@ -5062,15 +5068,15 @@ class FileMover:
                 logging.debug(f"Finished moving {total_count} files successfully.")
     
     def _move_file(self, move_cmd_with_cache: Tuple[Tuple[str, str], str, int, str], destination: str) -> int:
-        """Move a single file using the .plexcached approach.
+        """Move a single file using the .silocached approach.
 
         For cache destination:
         1. Copy file from array to cache
-        2. Rename array file to .plexcached
+        2. Rename array file to .silocached
         3. Add to exclude file
 
         For array destination:
-        1. Rename .plexcached file back to original
+        1. Rename .silocached file back to original
         2. Delete cache copy
         3. (Exclude file update handled separately by caller)
         """
@@ -5135,7 +5141,7 @@ class FileMover:
         """Copy file to cache and handle array original.
 
         When create_plexcached_backups is True (default):
-        - Rename array file to .plexcached (preserves backup on array)
+        - Rename array file to .silocached (preserves backup on array)
         - If cache drive fails, backup can be restored
 
         When create_plexcached_backups is False:
@@ -5144,10 +5150,10 @@ class FileMover:
         - WARNING: No recovery possible if cache drive fails
 
         Order of operations ensures data safety:
-        1. Check for and clean up old .plexcached if this is an upgrade (backup mode only)
+        1. Check for and clean up old .silocached if this is an upgrade (backup mode only)
         2. Copy file to cache
         3. Verify copy succeeded
-        4. Rename to .plexcached OR delete array file (based on setting)
+        4. Rename to .silocached OR delete array file (based on setting)
         5. Verify operation succeeded
         6. Record timestamp for cache retention
 
@@ -5160,23 +5166,23 @@ class FileMover:
         if array_file.startswith('/mnt/user/'):
             user0_path = '/mnt/user0/' + array_file[len('/mnt/user/'):]
             if os.path.isfile(user0_path):
-                logging.debug(f"Using array-direct path for .plexcached rename: {user0_path}")
+                logging.debug(f"Using array-direct path for .silocached rename: {user0_path}")
                 array_file = user0_path
             elif not os.path.exists('/mnt/user0'):
                 raise IOError(
-                    f"Cannot safely create .plexcached backup: /mnt/user0 not accessible. "
+                    f"Cannot safely create .silocached backup: /mnt/user0 not accessible. "
                     f"If running in Docker, ensure /mnt/user0 is mounted as a volume "
                     f"(e.g., -v /mnt/user0:/mnt/user0)."
                 )
             else:
                 # /mnt/user0 exists but file not found — no array copy to back up
                 # The file visible at /mnt/user/ is the cache copy through FUSE
-                logging.debug(f"No array copy at {user0_path}, skipping .plexcached backup")
+                logging.debug(f"No array copy at {user0_path}, skipping .silocached backup")
 
         plexcached_file = array_file + PLEXCACHED_EXTENSION
         array_path = os.path.dirname(array_file)
 
-        # The backup is the original's name plus .plexcached (11 bytes), and
+        # The backup is the original's name plus .silocached (11 bytes), and
         # restore, eviction and the audits all find it by that name, so it can't
         # be shortened. If it won't fit, skip before copying anything: the
         # rename comes after the full copy, and would fail on every run (#250).
@@ -5195,7 +5201,7 @@ class FileMover:
         try:
             old_cache_file_to_remove = None
 
-            # Step 0: Check for upgrade scenario - clean up old .plexcached if needed
+            # Step 0: Check for upgrade scenario - clean up old .silocached if needed
             # Only relevant when backups are enabled and only for video files
             # (sidecar files like poster.jpg/fanart.jpg are not "upgrades" of each other)
             if self.create_plexcached_backups and not os.path.isfile(plexcached_file) and is_video_file(cache_file_name):
@@ -5206,7 +5212,7 @@ class FileMover:
                     new_name = os.path.basename(cache_file_name)
                     logging.info(f"[CACHE] Upgrade detected during cache: {old_name} -> {new_name}")
                     os.remove(old_plexcached)
-                    logging.debug(f"Deleted old .plexcached: {old_plexcached}")
+                    logging.debug(f"Deleted old .silocached: {old_plexcached}")
                     # Build the old cache file path for exclude list cleanup
                     # The exclude list stores full cache paths, so join the cache directory with the old filename
                     old_cache_file_to_remove = os.path.join(os.path.dirname(cache_file_name), old_name)
@@ -5266,19 +5272,19 @@ class FileMover:
             if os.path.islink(array_file):
                 # A symlink (e.g. left by "Use symlinks" before the cache path
                 # changed) isn't an array copy: the file it points to lives
-                # elsewhere. Renaming it would make a .plexcached that backs up
+                # elsewhere. Renaming it would make a .silocached that backs up
                 # nothing (#246). Remove the link; its target is never touched.
                 # With no backup, the move back copies the file to the array.
                 link_target = os.readlink(array_file)
                 os.remove(array_file)
                 logging.info(
                     f"Removed symlink {os.path.basename(array_file)} -> {link_target} "
-                    f"instead of keeping it as a .plexcached backup"
+                    f"instead of keeping it as a .silocached backup"
                 )
                 if os.path.lexists(array_file):
                     raise IOError(f"Delete verification failed: symlink still exists at {array_file}")
             elif self.create_plexcached_backups and not is_hardlinked:
-                # Rename array file to .plexcached (preserves backup)
+                # Rename array file to .silocached (preserves backup)
                 os.rename(array_file, plexcached_file)
                 logging.debug(f"Renamed array file: {array_file} -> {plexcached_file}")
 
@@ -5332,7 +5338,7 @@ class FileMover:
                     relative_path = array_file[len('/mnt/user0/'):]
                     for disk_num in range(1, 10):  # Check first 9 disks
                         disk_path = f'/mnt/disk{disk_num}/{relative_path}'
-                        disk_plexcached = disk_path + '.plexcached'
+                        disk_plexcached = disk_path + '.silocached'
                         if os.path.exists(disk_path) or os.path.exists(disk_plexcached):
                             logging.debug(f"FUSE diag: Found on disk{disk_num}: original={os.path.exists(disk_path)}, plexcached={os.path.exists(disk_plexcached)}")
 
@@ -5340,7 +5346,7 @@ class FileMover:
                 if os.path.isfile(array_file):
                     raise IOError(f"Rename verification failed: original array file still exists at {array_file}")
                 if not os.path.isfile(plexcached_file):
-                    raise IOError(f"Rename verification failed: .plexcached file not created at {plexcached_file}")
+                    raise IOError(f"Rename verification failed: .silocached file not created at {plexcached_file}")
             else:
                 # Delete array file (no backup - either backups disabled or hard-linked file)
                 os.remove(array_file)
@@ -5435,7 +5441,7 @@ class FileMover:
 
         Args:
             cache_file: Path to the file on cache.
-            plexcached_file: Path to the .plexcached file on array.
+            plexcached_file: Path to the .silocached file on array.
             array_file: Path where the restored file should end up.
 
         Returns:
@@ -5477,15 +5483,15 @@ class FileMover:
                 space_required = max(0, cache_size - plexcached_size) + MINIMUM_SPACE_FOR_RENAME
                 operation = f"upgrade ({format_bytes(plexcached_size)} -> {format_bytes(cache_size)})"
         else:
-            # No .plexcached - need full file size + buffer
+            # No .silocached - need full file size + buffer
             space_required = cache_size + MINIMUM_SPACE_FOR_RENAME
-            operation = "copy (no .plexcached)"
+            operation = "copy (no .silocached)"
 
         if free_space < space_required:
             reason = (
                 f"Insufficient space on {disk_name} for {operation}: "
                 f"need {format_bytes(space_required)}, have {format_bytes(free_space)}. "
-                f"File will remain on cache. Free up space on {disk_name} or manually relocate the .plexcached file."
+                f"File will remain on cache. Free up space on {disk_name} or manually relocate the .silocached file."
             )
             return False, reason
 
@@ -5570,12 +5576,12 @@ class FileMover:
 
         Handles five scenarios:
         0. Hard-linked file with stored inode: Create hard link from existing seed copy (fast)
-        1a. Exact .plexcached exists, same size: Rename it back to original (fast)
-        1b. Exact .plexcached exists, different size: In-place upgrade detected
-            - Delete old .plexcached, copy upgraded cache file to array
-        2. Different .plexcached exists (same media, different filename/quality)
-           - Delete old .plexcached, copy upgraded cache file to array
-        3. No .plexcached: Copy from cache to array, then delete cache copy
+        1a. Exact .silocached exists, same size: Rename it back to original (fast)
+        1b. Exact .silocached exists, different size: In-place upgrade detected
+            - Delete old .silocached, copy upgraded cache file to array
+        2. Different .silocached exists (same media, different filename/quality)
+           - Delete old .silocached, copy upgraded cache file to array
+        3. No .silocached: Copy from cache to array, then delete cache copy
 
         Before any operation, performs a pre-flight disk space check on Unraid
         systems to prevent "No space left on device" errors.
@@ -5586,7 +5592,7 @@ class FileMover:
             3: Skipped - insufficient disk space (file remains on cache)
         """
         try:
-            # Derive the original array file path and .plexcached path
+            # Derive the original array file path and .silocached path
             array_file = os.path.join(array_path, os.path.basename(cache_file))
 
             # Remove symlink at original location before restoring (must happen before
@@ -5605,7 +5611,7 @@ class FileMover:
                     array_file = user0_file
                     array_path = os.path.dirname(user0_file)
                 elif os.path.exists('/mnt/user0'):
-                    # /mnt/user0 exists but no file or .plexcached there
+                    # /mnt/user0 exists but no file or .silocached there
                     # Check if the directory exists — if so, use user0 path for writes
                     user0_dir = os.path.dirname(user0_file)
                     if os.path.isdir(user0_dir):
@@ -5653,7 +5659,7 @@ class FileMover:
                 else:
                     logging.debug(f"Original inode {original_inode} not found on array, falling back to copy")
 
-            # Scenario 1: Exact .plexcached exists (same filename)
+            # Scenario 1: Exact .silocached exists (same filename)
             if os.path.isfile(plexcached_file):
                 # Check for in-place upgrade (same filename, different size)
                 cache_size = os.path.getsize(cache_file) if os.path.isfile(cache_file) else 0
@@ -5694,27 +5700,27 @@ class FileMover:
                     # On ZFS Unraid, /mnt/user0/ FUSE can show cache files as array files,
                     # making existence checks unreliable. Renaming is always safe — if the
                     # file genuinely exists, os.rename() atomically replaces it with the
-                    # identical .plexcached content (which IS the original, just renamed).
+                    # identical .silocached content (which IS the original, just renamed).
                     operation_type = "Restored"
                     os.rename(plexcached_file, array_file)
                     logging.debug(f"Restored array file: {plexcached_file} -> {array_file}")
 
-            # Scenario 2: Check for filename-change upgrade (different .plexcached with same media identity)
+            # Scenario 2: Check for filename-change upgrade (different .silocached with same media identity)
             # Only for video files — sidecar files are not upgrades of each other
             elif os.path.isfile(cache_file) and is_video_file(cache_file):
                 cache_identity = get_media_identity(cache_file)
                 old_plexcached = find_matching_plexcached(array_path, cache_identity, cache_file)
 
-                # Scenario 2a: Upgraded file - old .plexcached exists with different name
+                # Scenario 2a: Upgraded file - old .silocached exists with different name
                 if old_plexcached and old_plexcached != plexcached_file:
                     operation_type = "Moved"  # Copy operation (upgrade)
                     old_name = os.path.basename(old_plexcached).replace(PLEXCACHED_EXTENSION, '')
                     new_name = os.path.basename(cache_file)
                     logging.info(f"[RESTORE] Upgrade detected: {old_name} -> {new_name}")
 
-                    # Delete the old .plexcached (it's outdated)
+                    # Delete the old .silocached (it's outdated)
                     os.remove(old_plexcached)
-                    logging.debug(f"Deleted old .plexcached: {old_plexcached}")
+                    logging.debug(f"Deleted old .silocached: {old_plexcached}")
 
                     # Copy the upgraded cache file to array (preserving ownership)
                     cache_size = os.path.getsize(cache_file)
@@ -5743,10 +5749,10 @@ class FileMover:
                             os.remove(array_file)
                             return 1
 
-                # Scenario 2b: No .plexcached, video not on array - copy to array
+                # Scenario 2b: No .silocached, video not on array - copy to array
                 elif not os.path.isfile(get_array_direct_path(array_file)):
                     operation_type = "Moved"  # Copy operation (no backup)
-                    logging.debug(f"No .plexcached found, copying from cache to array: {cache_file}")
+                    logging.debug(f"No .silocached found, copying from cache to array: {cache_file}")
                     cache_size = os.path.getsize(cache_file)
                     display_src = self._translate_to_host_path(cache_file) if self.file_utils.is_docker else None
                     array_direct_file = get_array_direct_path(array_file)
@@ -5776,10 +5782,10 @@ class FileMover:
                             os.remove(array_direct_file)
                             return 1
 
-            # Scenario 3: Non-video file (sidecar/asset) with no .plexcached - copy to array
+            # Scenario 3: Non-video file (sidecar/asset) with no .silocached - copy to array
             elif os.path.isfile(cache_file) and not os.path.isfile(get_array_direct_path(array_file)):
                 operation_type = "Moved"
-                logging.debug(f"No .plexcached found for associated file, copying to array: {cache_file}")
+                logging.debug(f"No .silocached found for associated file, copying to array: {cache_file}")
                 cache_size = os.path.getsize(cache_file)
                 display_src = self._translate_to_host_path(cache_file) if self.file_utils.is_docker else None
                 # CRITICAL: Copy to /mnt/user0/ (array direct), NOT /mnt/user/ (FUSE)
@@ -5904,7 +5910,7 @@ class FileMover:
         """Create a symlink at symlink_path pointing to target_path.
 
         Used on non-Unraid systems so Plex can still find files at their original
-        locations after the original is renamed to .plexcached or deleted.
+        locations after the original is renamed to .silocached or deleted.
 
         Non-fatal: logs warning on failure, returns False. Caching proceeds regardless.
         Uses absolute paths for Docker compatibility.
@@ -6020,14 +6026,14 @@ class FileMover:
 
 
 class PlexcachedRestorer:
-    """Emergency restore utility to rename all .plexcached files back to originals."""
+    """Emergency restore utility to rename all .silocached files back to originals."""
 
     def __init__(self, search_paths: List[str]):
-        """Initialize with paths to search for .plexcached files."""
+        """Initialize with paths to search for .silocached files."""
         self.search_paths = search_paths
 
     def find_plexcached_files(self) -> List[str]:
-        """Find all .plexcached files in the search paths."""
+        """Find all .silocached files in the search paths."""
         plexcached_files = []
         for search_path in self.search_paths:
             if not os.path.exists(search_path):
@@ -6042,7 +6048,7 @@ class PlexcachedRestorer:
         return plexcached_files
 
     def restore_all(self, dry_run: bool = False) -> Tuple[int, int]:
-        """Restore all .plexcached files to their original names.
+        """Restore all .silocached files to their original names.
 
         Args:
             dry_run: If True, only log what would be done without making changes.
@@ -6051,7 +6057,7 @@ class PlexcachedRestorer:
             Tuple of (success_count, error_count)
         """
         plexcached_files = self.find_plexcached_files()
-        logging.info(f"[RESTORE] Found {len(plexcached_files)} .plexcached files to restore")
+        logging.info(f"[RESTORE] Found {len(plexcached_files)} .silocached files to restore")
 
         if not plexcached_files:
             return 0, 0
@@ -6060,7 +6066,7 @@ class PlexcachedRestorer:
         error_count = 0
 
         for plexcached_file in plexcached_files:
-            # Remove .plexcached extension to get original filename
+            # Remove .silocached extension to get original filename
             original_file = plexcached_file[:-len(PLEXCACHED_EXTENSION)]
 
             if dry_run:

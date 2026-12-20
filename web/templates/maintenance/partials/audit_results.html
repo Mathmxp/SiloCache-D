@@ -179,7 +179,7 @@
 </div>
 {% endif %}
 
-<!-- Backup Cleanup Section (.plexcached files needing attention) -->
+<!-- Backup Cleanup Section (.silocached files needing attention) -->
 {% if results.orphaned_plexcached %}
 {% set orphaned_count = results.orphaned_plexcached|selectattr('backup_type', 'equalto', 'orphaned')|list|length %}
 {% set redundant_count = results.orphaned_plexcached|selectattr('backup_type', 'equalto', 'redundant')|list|length %}
@@ -492,7 +492,7 @@
                     Files without a media extension found next to their <code>.mkv</code> counterpart on the array.
                     <span style="display: block; margin-top: 0.25rem; font-size: 0.85em; opacity: 0.8;">
                         <i data-lucide="info" style="width: 12px; height: 12px; vertical-align: middle;"></i>
-                        Created by a malformed <code>.plexcached</code> restore. The proper media file is preserved.
+                        Created by a malformed <code>.silocached</code> restore. The proper media file is preserved.
                     </span>
                 </p>
                 <!-- Expandable list -->
@@ -849,7 +849,7 @@ function keepOnCacheSelected() {
         <div class="confirm-section" style="background: var(--plex-surface); padding: 1rem; border-radius: var(--plex-radius-sm); margin-bottom: 1rem;">
             <strong style="color: var(--success);">What will happen:</strong>
             <ol style="margin: 0.5rem 0 0 1.5rem; padding: 0;">
-                <li>Copy each file to the array as a <code>.plexcached</code> backup</li>
+                <li>Copy each file to the array as a <code>.silocached</code> backup</li>
                 <li>Add to the {% if is_unraid %}Unraid mover exclude list{% else %}cache tracking list{% endif %}</li>
                 <li>Add to SiloCache's cache tracking (one-time — not a pin)</li>
             </ol>
@@ -908,7 +908,7 @@ function moveToArraySelected() {
         whatWillHappen = `
             <strong style="color: var(--warning);">What will happen:</strong>
             <ol style="margin: 0.5rem 0 0 1.5rem; padding: 0;">
-                <li>If the array copy matches the cache copy, restore it (rename <code>.plexcached</code> back to original)</li>
+                <li>If the array copy matches the cache copy, restore it (rename <code>.silocached</code> back to original)</li>
                 <li>If the cache copy differs, it is the newer version: copy it to the array and verify</li>
                 <li>If the array copy was changed after the cache copy, leave both in place and report it for review</li>
                 <li>Delete the cache copy</li>

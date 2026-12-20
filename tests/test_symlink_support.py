@@ -199,7 +199,7 @@ class TestMoveToCache:
         assert os.path.islink(original_path)
         # Symlink should point to cache file
         assert os.readlink(original_path) == str(cache_file)
-        # .plexcached backup should exist
+        # .silocached backup should exist
         assert os.path.isfile(str(array_file) + PLEXCACHED_EXTENSION)
 
     @needs_symlink
@@ -236,7 +236,7 @@ class TestMoveToCache:
 
     @needs_symlink
     def test_symlink_without_backups(self, tmp_path):
-        """Symlinks work when .plexcached backups are disabled (delete mode)."""
+        """Symlinks work when .silocached backups are disabled (delete mode)."""
         mover = _make_symlink_mover(tmp_path, use_symlinks=True, create_backups=False)
 
         storage_dir = tmp_path / "storage" / "Movies"
@@ -265,7 +265,7 @@ class TestMoveToCache:
         assert result == 0
         # Symlink should exist at original location
         assert os.path.islink(original_path)
-        # Original should be deleted (not renamed to .plexcached)
+        # Original should be deleted (not renamed to .silocached)
         assert not os.path.isfile(str(array_file) + PLEXCACHED_EXTENSION)
 
     @needs_symlink
@@ -287,7 +287,7 @@ class TestMoveToCache:
         old_target.write_bytes(b"old cached")
         os.symlink(str(old_target), str(array_file))
 
-        # Now write the real array file via .plexcached (simulating a restore then re-cache)
+        # Now write the real array file via .silocached (simulating a restore then re-cache)
         plexcached = storage_dir / ("movie.mkv" + PLEXCACHED_EXTENSION)
         plexcached.write_bytes(b"x" * 1000)
 
@@ -324,7 +324,7 @@ class TestMoveToArray:
         cache_file = cache_dir / "movie.mkv"
         cache_file.write_bytes(b"original content")
 
-        # .plexcached backup on array (same size as cache so rename path is taken)
+        # .silocached backup on array (same size as cache so rename path is taken)
         plexcached = storage_dir / ("movie.mkv" + PLEXCACHED_EXTENSION)
         plexcached.write_bytes(b"original content")
 
@@ -341,7 +341,7 @@ class TestMoveToArray:
         assert result == 0
         # Symlink should be gone
         assert not os.path.islink(str(symlink))
-        # Original file should be restored from .plexcached
+        # Original file should be restored from .silocached
         assert os.path.isfile(str(symlink))
         assert not os.path.islink(str(symlink))
         assert symlink.read_bytes() == b"original content"
@@ -371,7 +371,7 @@ class TestGetMoveCommandSymlinkGuard:
         user_file = storage_dir / "movie.mkv"
         os.symlink(str(cache_file), str(user_file))
 
-        # Also create .plexcached backup
+        # Also create .silocached backup
         plexcached = storage_dir / ("movie.mkv" + PLEXCACHED_EXTENSION)
         plexcached.write_bytes(b"backup")
 
@@ -424,7 +424,7 @@ class TestShouldAddSymlinkGuards:
         cache_file = cache_dir / "movie.mkv"
         cache_file.write_bytes(b"cached content")
 
-        # .plexcached backup exists on array
+        # .silocached backup exists on array
         plexcached = storage_dir / ("movie.mkv" + PLEXCACHED_EXTENSION)
         plexcached.write_bytes(b"original content")
 
@@ -438,7 +438,7 @@ class TestShouldAddSymlinkGuards:
         assert result is False
         # Symlink must NOT be deleted
         assert os.path.islink(str(original))
-        # .plexcached backup must NOT be deleted
+        # .silocached backup must NOT be deleted
         assert plexcached.exists()
 
     @needs_symlink
@@ -455,7 +455,7 @@ class TestShouldAddSymlinkGuards:
         cache_file = cache_dir / "movie.mkv"
         cache_file.write_bytes(b"cached content")
 
-        # .plexcached backup exists but NO symlink (deleted by Plex or manually)
+        # .silocached backup exists but NO symlink (deleted by Plex or manually)
         plexcached = storage_dir / ("movie.mkv" + PLEXCACHED_EXTENSION)
         plexcached.write_bytes(b"original content")
 
@@ -508,13 +508,13 @@ class TestCleanupSymlink:
 
     @needs_symlink
     def test_cleanup_removes_symlink_on_failure(self, tmp_path):
-        """_cleanup_failed_cache_copy removes symlink and restores .plexcached."""
+        """_cleanup_failed_cache_copy removes symlink and restores .silocached."""
         mover = _make_symlink_mover(tmp_path, use_symlinks=True, create_backups=True)
 
         storage_dir = tmp_path / "storage" / "Movies"
         storage_dir.mkdir(parents=True)
 
-        # .plexcached backup exists
+        # .silocached backup exists
         array_file = storage_dir / "movie.mkv"
         plexcached = storage_dir / ("movie.mkv" + PLEXCACHED_EXTENSION)
         plexcached.write_bytes(b"backup data")
@@ -533,7 +533,7 @@ class TestCleanupSymlink:
 
         # Symlink should be removed
         assert not os.path.islink(str(array_file))
-        # .plexcached should be restored to original name
+        # .silocached should be restored to original name
         assert os.path.isfile(str(array_file))
         assert array_file.read_bytes() == b"backup data"
         # Partial cache file should be removed
@@ -549,11 +549,11 @@ class TestRestorerSymlink:
 
     @needs_symlink
     def test_restorer_handles_symlink(self, tmp_path):
-        """restore_all removes symlink before renaming .plexcached back."""
+        """restore_all removes symlink before renaming .silocached back."""
         storage_dir = tmp_path / "storage" / "Movies"
         storage_dir.mkdir(parents=True)
 
-        # .plexcached backup
+        # .silocached backup
         plexcached = storage_dir / ("movie.mkv" + PLEXCACHED_EXTENSION)
         plexcached.write_bytes(b"original content")
 
@@ -580,7 +580,7 @@ class TestRestorerSymlink:
 # ============================================================================
 
 class TestSymlinkEndToEnd:
-    """End-to-end tests combining symlinks with .plexcached backup system."""
+    """End-to-end tests combining symlinks with .silocached backup system."""
 
     @needs_symlink
     def test_symlink_with_plexcached_full_cycle(self, tmp_path):
@@ -619,7 +619,7 @@ class TestSymlinkEndToEnd:
         # - Symlink at original location
         assert os.path.islink(original_path)
         assert os.readlink(original_path) == str(cache_file)
-        # - .plexcached backup exists
+        # - .silocached backup exists
         assert os.path.isfile(original_path + PLEXCACHED_EXTENSION)
         # - Plex can read file through symlink
         assert os.path.getsize(original_path) == os.path.getsize(str(cache_file))
@@ -635,16 +635,16 @@ class TestSymlinkEndToEnd:
         # Verify state after restore:
         # - Symlink removed
         assert not os.path.islink(original_path)
-        # - Original file restored from .plexcached
+        # - Original file restored from .silocached
         assert os.path.isfile(original_path)
-        # - .plexcached backup gone
+        # - .silocached backup gone
         assert not os.path.isfile(original_path + PLEXCACHED_EXTENSION)
         # - Cache copy deleted
         assert not os.path.isfile(str(cache_file))
 
     @needs_symlink
     def test_symlink_without_backups_full_cycle(self, tmp_path):
-        """Full cycle without .plexcached backups: cache (copy+delete+symlink) then restore (copy back)."""
+        """Full cycle without .silocached backups: cache (copy+delete+symlink) then restore (copy back)."""
         mover = _make_symlink_mover(tmp_path, use_symlinks=True, create_backups=False)
 
         storage_dir = tmp_path / "storage" / "Movies"
@@ -672,13 +672,13 @@ class TestSymlinkEndToEnd:
         )
         assert result == 0
 
-        # Verify: symlink at original, no .plexcached, cache file exists
+        # Verify: symlink at original, no .silocached, cache file exists
         assert os.path.islink(original_path)
         assert not os.path.isfile(original_path + PLEXCACHED_EXTENSION)
         assert os.path.isfile(str(cache_file))
 
         # --- Phase 2: Restore to array ---
-        # Without .plexcached, this copies from cache to array
+        # Without .silocached, this copies from cache to array
         result = mover._move_to_array(
             cache_file=str(cache_file),
             array_path=str(storage_dir),

@@ -2,7 +2,7 @@
 
 Tests SiblingFileFinder sibling discovery, CacheTimestampTracker generalization
 (associate_files, migration, reference counting), priority delegation for
-non-video files, and .plexcached three-way category matching.
+non-video files, and .silocached three-way category matching.
 """
 
 import os
@@ -163,16 +163,16 @@ class TestSiblingFileFinder:
             assert not os.path.basename(s).startswith(".")
 
     def test_skips_plexcached_files(self, temp_dir):
-        """Sibling finder skips .plexcached backup files."""
+        """Sibling finder skips .silocached backup files."""
         video = create_test_file(os.path.join(temp_dir, "Movie.mkv"), "video")
-        create_test_file(os.path.join(temp_dir, "Movie.mkv.plexcached"), "backup")
-        create_test_file(os.path.join(temp_dir, "OtherMovie.mkv.plexcached"), "backup2")
+        create_test_file(os.path.join(temp_dir, "Movie.mkv.silocached"), "backup")
+        create_test_file(os.path.join(temp_dir, "OtherMovie.mkv.silocached"), "backup2")
         create_test_file(os.path.join(temp_dir, "poster.jpg"), "img")
         finder = SiblingFileFinder()
         result = finder.get_media_siblings_grouped([video])
         names = [os.path.basename(f) for f in result[video]]
         assert "poster.jpg" in names
-        assert not any(n.endswith(".plexcached") for n in names)
+        assert not any(n.endswith(".silocached") for n in names)
 
     def test_backward_compat_alias(self):
         """SubtitleFinder is an alias for SiblingFileFinder."""
@@ -301,11 +301,11 @@ class TestSiblingFileFinder:
         assert named_sub in result[video]
 
     def test_flat_folder_counts_plexcached_video_as_owner(self, temp_dir):
-        """A previously-cached movie's .plexcached backup still counts as a physical
+        """A previously-cached movie's .silocached backup still counts as a physical
         video, so its subtitle is not grabbed by the movie being cached now."""
         cached = create_test_file(os.path.join(temp_dir, "Movie A (2020).mkv"), "v")
         # Movie B's video lives only as an array backup (it was cached earlier).
-        create_test_file(os.path.join(temp_dir, "Movie B (2021).mkv.plexcached"), "v")
+        create_test_file(os.path.join(temp_dir, "Movie B (2021).mkv.silocached"), "v")
         orphan_sub = create_test_file(os.path.join(temp_dir, "Movie B (2021).en.srt"), "s")
 
         finder = SiblingFileFinder()
@@ -378,9 +378,9 @@ class TestIsSidecarCandidate:
     def test_rejects_plexcached_backups(self):
         # The reason this clause exists: splitext() leaves the real extension
         # behind, so a naive stem test accepts these.
-        assert os.path.splitext("Movie (2012).mkv.plexcached")[0] == "Movie (2012).mkv"
-        assert not is_sidecar_candidate("Movie (2012).mkv.plexcached")
-        assert not is_sidecar_candidate("Movie (2012).en.srt.plexcached")
+        assert os.path.splitext("Movie (2012).mkv.silocached")[0] == "Movie (2012).mkv"
+        assert not is_sidecar_candidate("Movie (2012).mkv.silocached")
+        assert not is_sidecar_candidate("Movie (2012).en.srt.silocached")
 
     def test_rejects_dotfiles(self):
         assert not is_sidecar_candidate(".DS_Store")
@@ -389,7 +389,7 @@ class TestIsSidecarCandidate:
         """The predicate must reproduce _find_sibling_files' filter exactly."""
         names = [
             "Movie.mkv", "Movie-trailer.mkv", "Movie.en.srt", "Movie.nfo",
-            "Movie-poster.jpg", "Movie.mkv.plexcached", ".DS_Store", "poster.jpg",
+            "Movie-poster.jpg", "Movie.mkv.silocached", ".DS_Store", "poster.jpg",
         ]
         for n in names:
             with open(os.path.join(temp_dir, n), "w") as f:
@@ -594,13 +594,13 @@ class TestReferenceCount:
 
 
 # ============================================================
-# .plexcached three-way category matching
+# .silocached three-way category matching
 # ============================================================
 
 class TestPlexcachedCategoryMatching:
     def test_video_matches_video(self, temp_dir):
-        """Video .plexcached matches video source."""
-        # Create array directory with .plexcached file
+        """Video .silocached matches video source."""
+        # Create array directory with .silocached file
         array_dir = os.path.join(temp_dir, "array", "Movies", "Movie (2020)")
         os.makedirs(array_dir, exist_ok=True)
         create_test_file(
@@ -615,7 +615,7 @@ class TestPlexcachedCategoryMatching:
         assert result is not None
 
     def test_sidecar_does_not_match_video(self, temp_dir):
-        """A sidecar .plexcached should NOT match a video source."""
+        """A sidecar .silocached should NOT match a video source."""
         array_dir = os.path.join(temp_dir, "array", "Movies", "Movie (2020)")
         os.makedirs(array_dir, exist_ok=True)
         create_test_file(
@@ -630,7 +630,7 @@ class TestPlexcachedCategoryMatching:
         assert result is None
 
     def test_sidecar_matches_sidecar(self, temp_dir):
-        """A sidecar .plexcached matches a sidecar source."""
+        """A sidecar .silocached matches a sidecar source."""
         array_dir = os.path.join(temp_dir, "array", "Movies", "Movie (2020)")
         os.makedirs(array_dir, exist_ok=True)
         create_test_file(
@@ -896,7 +896,7 @@ class TestShowRootDiscovery:
         video = create_test_file(os.path.join(season_dir, "S01E01.mkv"), "video")
         poster = create_test_file(os.path.join(show_dir, "poster.jpg"), "img")
         create_test_file(os.path.join(show_dir, ".hidden"), "hidden")
-        create_test_file(os.path.join(show_dir, "poster.jpg.plexcached"), "backup")
+        create_test_file(os.path.join(show_dir, "poster.jpg.silocached"), "backup")
 
         finder = SiblingFileFinder()
         result = finder.get_media_siblings_grouped([video])
@@ -904,7 +904,7 @@ class TestShowRootDiscovery:
         assert poster in siblings
         names = [os.path.basename(f) for f in siblings]
         assert ".hidden" not in names
-        assert not any(n.endswith(".plexcached") for n in names)
+        assert not any(n.endswith(".silocached") for n in names)
 
     def test_skips_video_files_in_show_root(self, temp_dir):
         """Video files in the show root are NOT included as siblings."""

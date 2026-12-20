@@ -1,6 +1,6 @@
 """Tests for releasing watched files to the Unraid mover instead of relocating them.
 
-A file with no .plexcached backup was never lifted off the array by PlexCache.
+A file with no .silocached backup was never lifted off the array by PlexCache.
 Relocating it writes to the array for the first time and spins a disk the user
 did not ask to spin — Unraid's own mover reclaims it on the user's schedule once
 the exclude line is gone. So PlexCache releases it: drop the exclude line, keep
@@ -174,7 +174,7 @@ class TestPartitionReleaseCandidates:
         with patch.object(app, "_share_has_array_side", return_value=True), \
              patch("core.app.get_array_direct_path", side_effect=lambda p: p), \
              patch("core.app.find_matching_plexcached",
-                   return_value=os.path.join(array_root, "Movie.2020.1080p.mkv.plexcached")):
+                   return_value=os.path.join(array_root, "Movie.2020.1080p.mkv.silocached")):
             to_release, to_relocate = app._partition_release_candidates([array_path])
 
         assert to_release == []
@@ -285,7 +285,7 @@ class TestReleaseFiles:
         assert os.path.isfile(cache_path)
         assert os.path.getsize(cache_path) == 1234
         assert not os.path.exists(array_path)
-        assert not os.path.exists(array_path + ".plexcached")
+        assert not os.path.exists(array_path + ".silocached")
 
     def test_drops_exclude_line_and_keeps_tracker_entry(self, tmp_path, temp_dir):
         tracker = _real_tracker(temp_dir)
@@ -814,12 +814,12 @@ class TestMoveFilesWiring:
         assert os.path.isfile(cache_path)
 
     def test_backed_up_file_still_relocates(self, tmp_path, temp_dir):
-        """A file with a .plexcached backup must keep the existing behaviour."""
+        """A file with a .silocached backup must keep the existing behaviour."""
         app, tracker, cache_root, array_root = self._app_for_move(tmp_path, temp_dir)
 
         cache_path = create_test_file(os.path.join(cache_root, "Movie.mkv"), size_bytes=10)
         array_path = os.path.join(array_root, "Movie.mkv")
-        create_test_file(array_path + ".plexcached", size_bytes=10)
+        create_test_file(array_path + ".silocached", size_bytes=10)
         tracker.record_cache_time(cache_path, "ondeck")
         app.media_to_array = [array_path]
 
@@ -838,7 +838,7 @@ class TestMoveFilesWiring:
 
         backed_up_cache = create_test_file(os.path.join(cache_root, "Backed.mkv"), size_bytes=10)
         backed_up_array = os.path.join(array_root, "Backed.mkv")
-        create_test_file(backed_up_array + ".plexcached", size_bytes=10)
+        create_test_file(backed_up_array + ".silocached", size_bytes=10)
 
         native_cache = create_test_file(os.path.join(cache_root, "Native.mkv"), size_bytes=10)
         native_array = os.path.join(array_root, "Native.mkv")

@@ -591,7 +591,7 @@ class TestUpgradeDetection:
         """When request_stop() fires mid-loop, no further upgrades are processed.
 
         Regression: the upgrade loop ran to completion after Stop was pressed,
-        leading to 30+ seconds of continued .plexcached churn before finishing.
+        leading to 30+ seconds of continued .silocached churn before finishing.
         """
         from core.app import PlexCacheApp
 

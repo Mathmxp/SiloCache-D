@@ -3,7 +3,7 @@
 "Use symlinks" leaves a link at the media's original location pointing at the
 cache copy. If the cache path later changes, the next run caches the file
 again: the copy reads through the link, and the link itself used to be renamed
-to .plexcached. That backup pointed at the old cache folder, so it backed up
+to .silocached. That backup pointed at the old cache folder, so it backed up
 nothing and dangled once that folder was removed. The link is now removed
 instead, and its target is left alone.
 """

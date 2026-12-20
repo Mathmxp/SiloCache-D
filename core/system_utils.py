@@ -101,7 +101,7 @@ def check_cache_share_alignment(
     /mnt/user/<share>/. Caching only works when both tiers belong to the *same*
     share: a file moves between them and the /mnt/user/ path Plex reads never
     changes. Point the cache at a different share and the cached copy lands
-    somewhere Plex isn't looking, leaving only the .plexcached stub behind
+    somewhere Plex isn't looking, leaving only the .silocached stub behind
     (issues #189, #196).
 
     The host-side cache path is preferred when set, because under Docker
@@ -1288,10 +1288,10 @@ class FileUtils:
             warn_missing: Whether an unreadable path is worth a WARNING. Set
                 False when the caller expects some paths to be absent. Sizing
                 an array-destination move is the case that matters: PlexCache
-                renamed those originals to .plexcached when it cached them, so
+                renamed those originals to .silocached when it cached them, so
                 every path legitimately misses and the warning is noise on an
                 otherwise healthy restore. A genuinely missing file is still
-                reported by _move_to_array, which checks cache and .plexcached
+                reported by _move_to_array, which checks cache and .silocached
                 before giving up.
         """
         total_size_bytes = 0

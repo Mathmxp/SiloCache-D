@@ -126,7 +126,7 @@ class TestBackupsAreNoLongerAFirstRunQuestion:
     def test_wizard_does_not_prompt(self):
         """40 lines of interrogation for a setting almost nobody should change."""
         source = (REPO / "core" / "setup.py").read_text(encoding="utf-8")
-        assert "Create .plexcached backups?" not in source
+        assert "Create .silocached backups?" not in source
 
     def test_wizard_still_defaults_it_on(self):
         source = (REPO / "core" / "setup.py").read_text(encoding="utf-8")

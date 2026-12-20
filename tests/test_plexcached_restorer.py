@@ -1,4 +1,4 @@
-"""Tests for PlexcachedRestorer - emergency recovery of .plexcached files.
+"""Tests for PlexcachedRestorer - emergency recovery of .silocached files.
 
 CRITICAL: This is the last-resort recovery tool (--restore-plexcached).
 If broken during an emergency, data loss is irreversible.
@@ -20,22 +20,22 @@ class TestFindPlexcachedFiles:
     """Tests for PlexcachedRestorer.find_plexcached_files()."""
 
     def test_finds_plexcached_in_flat_dir(self, tmp_path):
-        """Finds .plexcached files in a flat directory."""
-        (tmp_path / "movie.mkv.plexcached").write_text("data")
-        (tmp_path / "movie.mkv").write_text("data")  # not .plexcached
+        """Finds .silocached files in a flat directory."""
+        (tmp_path / "movie.mkv.silocached").write_text("data")
+        (tmp_path / "movie.mkv").write_text("data")  # not .silocached
 
         restorer = PlexcachedRestorer([str(tmp_path)])
         found = restorer.find_plexcached_files()
 
         assert len(found) == 1
-        assert found[0].endswith("movie.mkv.plexcached")
+        assert found[0].endswith("movie.mkv.silocached")
 
     def test_finds_plexcached_in_nested_dirs(self, tmp_path):
-        """Finds .plexcached files recursively in nested directories."""
+        """Finds .silocached files recursively in nested directories."""
         show_dir = tmp_path / "TV" / "Show" / "Season 1"
         show_dir.mkdir(parents=True)
-        (show_dir / "ep01.mkv.plexcached").write_text("data")
-        (show_dir / "ep02.mkv.plexcached").write_text("data")
+        (show_dir / "ep01.mkv.silocached").write_text("data")
+        (show_dir / "ep02.mkv.silocached").write_text("data")
 
         restorer = PlexcachedRestorer([str(tmp_path)])
         found = restorer.find_plexcached_files()
@@ -46,11 +46,11 @@ class TestFindPlexcachedFiles:
         """Skips hidden directories (e.g., .Trash, .Recycle.Bin)."""
         hidden = tmp_path / ".Trash"
         hidden.mkdir()
-        (hidden / "deleted.mkv.plexcached").write_text("data")
+        (hidden / "deleted.mkv.silocached").write_text("data")
 
         visible = tmp_path / "Movies"
         visible.mkdir()
-        (visible / "movie.mkv.plexcached").write_text("data")
+        (visible / "movie.mkv.silocached").write_text("data")
 
         restorer = PlexcachedRestorer([str(tmp_path)])
         found = restorer.find_plexcached_files()
@@ -66,7 +66,7 @@ class TestFindPlexcachedFiles:
         assert found == []
 
     def test_ignores_non_plexcached_files(self, tmp_path):
-        """Only finds files ending with .plexcached, not other extensions."""
+        """Only finds files ending with .silocached, not other extensions."""
         (tmp_path / "movie.mkv").write_text("data")
         (tmp_path / "movie.srt").write_text("data")
         (tmp_path / "notes.txt").write_text("data")
@@ -82,8 +82,8 @@ class TestFindPlexcachedFiles:
         path_b = tmp_path / "share_b"
         path_a.mkdir()
         path_b.mkdir()
-        (path_a / "file1.mkv.plexcached").write_text("data")
-        (path_b / "file2.mkv.plexcached").write_text("data")
+        (path_a / "file1.mkv.silocached").write_text("data")
+        (path_b / "file2.mkv.silocached").write_text("data")
 
         restorer = PlexcachedRestorer([str(path_a), str(path_b)])
         found = restorer.find_plexcached_files()
@@ -94,7 +94,7 @@ class TestFindPlexcachedFiles:
         """Works when some search paths exist and others don't."""
         real = tmp_path / "real"
         real.mkdir()
-        (real / "movie.mkv.plexcached").write_text("data")
+        (real / "movie.mkv.silocached").write_text("data")
 
         restorer = PlexcachedRestorer([str(real), str(tmp_path / "fake")])
         found = restorer.find_plexcached_files()
@@ -110,8 +110,8 @@ class TestRestoreAll:
     """Tests for PlexcachedRestorer.restore_all()."""
 
     def test_basic_rename(self, tmp_path):
-        """Renames .mkv.plexcached back to .mkv."""
-        pc = tmp_path / "movie.mkv.plexcached"
+        """Renames .mkv.silocached back to .mkv."""
+        pc = tmp_path / "movie.mkv.silocached"
         pc.write_text("movie data")
 
         restorer = PlexcachedRestorer([str(tmp_path)])
@@ -124,9 +124,9 @@ class TestRestoreAll:
         assert (tmp_path / "movie.mkv").read_text() == "movie data"
 
     def test_multiple_files_restored(self, tmp_path):
-        """Restores multiple .plexcached files in one pass."""
+        """Restores multiple .silocached files in one pass."""
         for i in range(3):
-            (tmp_path / f"movie{i}.mkv.plexcached").write_text(f"data{i}")
+            (tmp_path / f"movie{i}.mkv.silocached").write_text(f"data{i}")
 
         restorer = PlexcachedRestorer([str(tmp_path)])
         success, errors = restorer.restore_all()
@@ -138,7 +138,7 @@ class TestRestoreAll:
 
     def test_dry_run_no_rename(self, tmp_path):
         """Dry run counts files but does not rename them."""
-        pc = tmp_path / "movie.mkv.plexcached"
+        pc = tmp_path / "movie.mkv.silocached"
         pc.write_text("data")
 
         restorer = PlexcachedRestorer([str(tmp_path)])
@@ -151,7 +151,7 @@ class TestRestoreAll:
 
     def test_original_already_exists_skips(self, tmp_path):
         """CRITICAL: Skips restore if original file already exists (avoids overwrite)."""
-        pc = tmp_path / "movie.mkv.plexcached"
+        pc = tmp_path / "movie.mkv.silocached"
         pc.write_text("backup data")
         original = tmp_path / "movie.mkv"
         original.write_text("current data")
@@ -167,7 +167,7 @@ class TestRestoreAll:
 
     def test_rename_error_handling(self, tmp_path, monkeypatch):
         """Handles rename errors gracefully and counts as error."""
-        pc = tmp_path / "movie.mkv.plexcached"
+        pc = tmp_path / "movie.mkv.silocached"
         pc.write_text("data")
 
         def failing_rename(src, dst):
@@ -182,7 +182,7 @@ class TestRestoreAll:
         assert errors == 1
 
     def test_empty_search_returns_zero(self, tmp_path):
-        """Returns (0, 0) when no .plexcached files found."""
+        """Returns (0, 0) when no .silocached files found."""
         restorer = PlexcachedRestorer([str(tmp_path)])
         success, errors = restorer.restore_all()
 
@@ -191,10 +191,10 @@ class TestRestoreAll:
 
     def test_correct_return_counts(self, tmp_path):
         """Returns accurate (success_count, error_count) tuple."""
-        (tmp_path / "ok1.mkv.plexcached").write_text("data")
-        (tmp_path / "ok2.mkv.plexcached").write_text("data")
+        (tmp_path / "ok1.mkv.silocached").write_text("data")
+        (tmp_path / "ok2.mkv.silocached").write_text("data")
         # This one will fail: original already exists
-        (tmp_path / "conflict.mkv.plexcached").write_text("backup")
+        (tmp_path / "conflict.mkv.silocached").write_text("backup")
         (tmp_path / "conflict.mkv").write_text("original")
 
         restorer = PlexcachedRestorer([str(tmp_path)])
@@ -207,7 +207,7 @@ class TestRestoreAll:
         """Restores files in-place within their directory structure."""
         deep_dir = tmp_path / "TV" / "Show" / "Season 1"
         deep_dir.mkdir(parents=True)
-        pc = deep_dir / "ep01.mkv.plexcached"
+        pc = deep_dir / "ep01.mkv.silocached"
         pc.write_text("episode data")
 
         restorer = PlexcachedRestorer([str(tmp_path)])
@@ -220,9 +220,9 @@ class TestRestoreAll:
 
     def test_restores_various_extensions(self, tmp_path):
         """Correctly restores files with different original extensions."""
-        (tmp_path / "movie.mp4.plexcached").write_text("mp4")
-        (tmp_path / "show.avi.plexcached").write_text("avi")
-        (tmp_path / "sub.en.srt.plexcached").write_text("srt")
+        (tmp_path / "movie.mp4.silocached").write_text("mp4")
+        (tmp_path / "show.avi.silocached").write_text("avi")
+        (tmp_path / "sub.en.srt.silocached").write_text("srt")
 
         restorer = PlexcachedRestorer([str(tmp_path)])
         success, _ = restorer.restore_all()

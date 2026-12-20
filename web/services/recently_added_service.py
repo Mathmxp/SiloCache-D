@@ -522,7 +522,7 @@ class RecentlyAddedService:
 
         Two shared rules, in order: :func:`is_sidecar_candidate` decides what
         can be a sidecar at all (excludes other videos — Plex local extras land
-        beside the feature as ``<stem>-trailer.mkv`` — plus ``.plexcached``
+        beside the feature as ``<stem>-trailer.mkv`` — plus ``.silocached``
         array backups and dotfiles), then :func:`name_matches_video_stem`
         decides whether it belongs to *this* video, boundary-aware so
         ``Movie 10.en.srt`` is not claimed by ``Movie 1``.

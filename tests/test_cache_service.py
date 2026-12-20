@@ -219,12 +219,12 @@ class TestEvictFile:
         svc = _make_service(tmp_path)
         cache_path = "/mnt/cache/media/Movies/Film.mkv"
         array_path = "/mnt/user/media/Movies/Film.mkv"
-        plexcached_path = array_path + ".plexcached"
+        plexcached_path = array_path + ".silocached"
 
         self._setup_timestamps(svc, [cache_path])
         self._setup_exclude(svc, [cache_path])
 
-        # .plexcached exists -> rename, set array_confirmed
+        # .silocached exists -> rename, set array_confirmed
         def exists_side_effect(path):
             if path == plexcached_path:
                 return True
@@ -238,7 +238,7 @@ class TestEvictFile:
             result = svc.evict_file(cache_path)
 
         assert result["success"] is True
-        # Should have renamed .plexcached back to original
+        # Should have renamed .silocached back to original
         mock_rename.assert_called_once_with(plexcached_path, array_path)
 
     @patch("os.remove")
@@ -252,7 +252,7 @@ class TestEvictFile:
 
         self._setup_timestamps(svc, [cache_path])
 
-        # No .plexcached, no array file, no cache file to copy from
+        # No .silocached, no array file, no cache file to copy from
         mock_exists.return_value = False
 
         result = svc.evict_file(cache_path)
@@ -269,7 +269,7 @@ class TestEvictFile:
     def test_permission_error_returns_error(self, mock_exists, tmp_path):
         svc = _make_service(tmp_path)
         cache_path = "/mnt/cache/media/Movies/Film.mkv"
-        plexcached_path = "/mnt/user/media/Movies/Film.mkv.plexcached"
+        plexcached_path = "/mnt/user/media/Movies/Film.mkv.silocached"
 
         self._setup_timestamps(svc, [cache_path])
 
@@ -302,7 +302,7 @@ class TestEvictFile:
         self._setup_timestamps(svc, [cache_path])
 
         def exists_side_effect(path):
-            if path.endswith(".plexcached"):
+            if path.endswith(".silocached"):
                 return False
             if path == array_direct_path:
                 # After copy, file exists
@@ -344,7 +344,7 @@ class TestEvictFile:
         self._setup_exclude(svc, [cache_path])
 
         def exists_side_effect(path):
-            if path.endswith(".plexcached"):
+            if path.endswith(".silocached"):
                 return False
             if path == array_direct_path:
                 return mock_copy2.called
@@ -364,7 +364,7 @@ class TestEvictFile:
         # Copy destination must be /mnt/user0/ not /mnt/user/
         mock_copy2.assert_called_once_with(cache_path, array_direct_path)
 
-    # --- Success with .plexcached backup ---
+    # --- Success with .silocached backup ---
 
     @patch("os.rename")
     @patch("os.remove")
@@ -375,7 +375,7 @@ class TestEvictFile:
         svc = _make_service(tmp_path)
         cache_path = "/mnt/cache/media/Movies/Film.mkv"
         array_path = "/mnt/user/media/Movies/Film.mkv"
-        plexcached = array_path + ".plexcached"
+        plexcached = array_path + ".silocached"
 
         self._setup_timestamps(svc, [cache_path])
         self._setup_exclude(svc, [cache_path])
@@ -730,16 +730,16 @@ class TestUpgradeBackupOrdering:
     """Verify _handle_upgrade_plexcached() creates new backup before deleting old."""
 
     def test_old_backup_preserved_when_new_copy_fails(self, tmp_path):
-        """If new backup copy fails, old .plexcached must NOT be deleted."""
+        """If new backup copy fails, old .silocached must NOT be deleted."""
         import shutil as shutil_mod
         import web.services.cache_service as cs_mod
 
         svc = _make_service(tmp_path)
 
-        # Create fake old .plexcached backup
+        # Create fake old .silocached backup
         array_dir = tmp_path / "array" / "Movies"
         array_dir.mkdir(parents=True)
-        old_plexcached = array_dir / "OldMovie.mkv.plexcached"
+        old_plexcached = array_dir / "OldMovie.mkv.silocached"
         old_plexcached.write_bytes(b"old backup content")
 
         # Create fake new cache file
@@ -763,10 +763,10 @@ class TestUpgradeBackupOrdering:
             )
 
         # Old backup must still exist
-        assert old_plexcached.exists(), "Old .plexcached was deleted even though new backup failed"
+        assert old_plexcached.exists(), "Old .silocached was deleted even though new backup failed"
 
     def test_old_backup_deleted_after_new_succeeds(self, tmp_path):
-        """Old .plexcached deleted only after new backup is verified."""
+        """Old .silocached deleted only after new backup is verified."""
         import shutil as shutil_mod
         import web.services.cache_service as cs_mod
 
@@ -774,7 +774,7 @@ class TestUpgradeBackupOrdering:
 
         array_dir = tmp_path / "array" / "Movies"
         array_dir.mkdir(parents=True)
-        old_plexcached = array_dir / "OldMovie.mkv.plexcached"
+        old_plexcached = array_dir / "OldMovie.mkv.silocached"
         old_plexcached.write_bytes(b"old backup")
 
         cache_dir = tmp_path / "cache" / "Movies"
@@ -801,7 +801,7 @@ class TestUpgradeBackupOrdering:
         def selective_isfile(path):
             path_str = str(path)
             # new_plexcached doesn't exist yet — must return False so copy runs
-            if path_str.endswith("NewMovie.mkv.plexcached"):
+            if path_str.endswith("NewMovie.mkv.silocached"):
                 return False
             return True  # old_plexcached and new_cache_path exist
 
