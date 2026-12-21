@@ -1743,6 +1743,14 @@ class PlexCacheApp:
             for siblings in watchlist_sibling_map.values():
                 result_set.update(siblings)
 
+            if source == "silo" and self.plex_manager.is_watchlist_data_complete():
+                selection = {}
+                for path in seen_sources:
+                    real_path, _ = self.file_path_modifier.convert_plex_to_real(path)
+                    cache_path, _ = self.file_path_modifier.convert_real_to_cache(real_path)
+                    selection[path] = cache_path
+                self.watchlist_tracker.record_current_selection(selection)
+
         except Exception as e:
             if source == "silo":
                 raise

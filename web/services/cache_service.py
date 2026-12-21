@@ -987,8 +987,18 @@ class CacheService:
         # Count ondeck and watchlist items (cached = on disk, tracked = in tracker)
         ondeck_cached_count = sum(1 for f in all_files if f.is_ondeck)
         ondeck_tracked_count = len(ondeck)
-        watchlist_cached_count = sum(1 for f in all_files if f.is_watchlist)
-        watchlist_tracked_count = len(watchlist)
+        watchlist_selection = []
+        if settings.get("watchlist_toggle", True):
+            watchlist_selection = [
+                entry["current_cache_path"] for entry in watchlist.values()
+                if "current_cache_path" in entry
+            ]
+        cached_video_paths = {file.path for file in all_files}
+        watchlist_cached_count = sum(
+            os.path.isfile(path)
+            for path in cached_video_paths.intersection(watchlist_selection)
+        )
+        watchlist_tracked_count = len(watchlist_selection)
 
         # Calculate eviction threshold status
         eviction_over_threshold = False

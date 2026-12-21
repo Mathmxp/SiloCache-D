@@ -293,7 +293,7 @@ def _compute_dashboard_stats() -> dict:
         "ondeck_count": cache_stats["ondeck_count"],
         "ondeck_tracked_count": cache_stats.get("ondeck_tracked_count", 0),
         "watchlist_count": cache_stats["watchlist_count"],
-        "watchlist_tracked_count": cache_stats.get("watchlist_tracked_count", 0),
+        "watchlist_selected_count": cache_stats.get("watchlist_tracked_count", 0),
         "eviction_over_threshold": cache_stats.get("eviction_over_threshold", False),
         "eviction_over_by_display": cache_stats.get("eviction_over_by_display"),
         "cache_limit_exceeded": cache_stats.get("cache_limit_exceeded", False),
@@ -347,7 +347,7 @@ def get_dashboard_stats(use_cache: bool = True) -> tuple:
             _, updated_at = web_cache.get_with_age(CACHE_KEY_DASHBOARD_STATS)
             cache_age = format_cache_age(updated_at)
             # Stale cache from older fieldset — recompute fresh
-            if "health_duplicate_count" not in cached_stats:
+            if "health_duplicate_count" not in cached_stats or "watchlist_selected_count" not in cached_stats:
                 web_cache.invalidate(CACHE_KEY_DASHBOARD_STATS)
             else:
                 # Override non-cacheable live flag
