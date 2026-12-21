@@ -1419,6 +1419,16 @@ class WatchlistTracker(JSONTracker):
 
             self._save()
 
+    def record_current_selection(self, selection: Dict[str, Optional[str]]) -> None:
+        """Save the latest complete selection and retain history for retention."""
+        with self._lock:
+            for path, entry in self._data.items():
+                if path in selection:
+                    entry["current_cache_path"] = selection[path]
+                else:
+                    entry.pop("current_cache_path", None)
+            self._save()
+
     def prune_sources(self, seen: Dict[str, Set[str]], complete_sources: Set[str]) -> None:
         """Drop media servers that no longer report an item that is still being reported.
 

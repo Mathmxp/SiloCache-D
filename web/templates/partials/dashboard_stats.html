@@ -63,15 +63,16 @@
     {% endif %}
 </a>
 
-<a href="/cache?source=watchlist" class="stat-card stat-card-link">
+<a href="/cache?source=watchlist" class="stat-card stat-card-link"
+   title="From the last successful Silo watchlist fetch">
     <div class="stat-card-header">
         <i data-lucide="bookmark"></i>
         Watchlist
     </div>
     <div class="stat-value">{{ stats.watchlist_count }}</div>
     <div class="stat-label">items cached</div>
-    {% if stats.watchlist_tracked_count and stats.watchlist_tracked_count > stats.watchlist_count %}
-    <div class="stat-detail">of {{ stats.watchlist_tracked_count }} on watchlists</div>
+    {% if stats.watchlist_selected_count %}
+    <div class="stat-detail">of {{ stats.watchlist_selected_count }} selected</div>
     {% endif %}
 </a>
 

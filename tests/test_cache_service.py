@@ -826,3 +826,38 @@ class TestUpgradeBackupOrdering:
         assert copy_idx is not None, f"copy2 was not called. call_order: {call_order}"
         assert remove_idx is not None, f"os.remove of old backup was not called. call_order: {call_order}"
         assert copy_idx < remove_idx, "New backup must be created BEFORE old backup is deleted"
+
+
+def test_dashboard_watchlist_counts_only_current_selections(tmp_path):
+    from core.file_operations import WatchlistTracker
+
+    svc = _make_service(tmp_path)
+    tracker = WatchlistTracker(str(svc.watchlist_file))
+    selected = "/library/current/Episode.mkv"
+    uncached = "/library/uncached/Next.mkv"
+    historical = "/library/history/Episode.mkv"
+    for path in (selected, uncached, historical):
+        tracker.update_entry(path, "Profile", None, source="silo")
+
+    cached_path = tmp_path / "cache" / "current" / "Episode.mkv"
+    historical_cache = tmp_path / "cache" / "history" / "Episode.mkv"
+    for path in (cached_path, historical_cache):
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"media")
+
+    tracker.record_current_selection({
+        selected: str(cached_path),
+        uncached: str(tmp_path / "cache" / "uncached" / "Next.mkv"),
+    })
+
+    with patch.object(svc, "get_all_cached_files", return_value=[
+        MagicMock(path=str(cached_path), size=5, is_watchlist=True),
+        MagicMock(path=str(historical_cache), size=5, is_watchlist=True),
+    ]):
+        stats = svc.get_cache_stats()
+        assert (stats["watchlist_count"], stats["watchlist_tracked_count"]) == (1, 2)
+
+        tracker.record_current_selection({})
+        stats = svc.get_cache_stats()
+        assert (stats["watchlist_count"], stats["watchlist_tracked_count"]) == (0, 0)
+        assert set(svc.get_watchlist_tracker()) == {selected, uncached, historical}
